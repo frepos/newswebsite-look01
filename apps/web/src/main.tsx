@@ -18,10 +18,10 @@ export interface WorkspaceSearch extends FeedFilters {
 }
 
 const root = createRootRoute();
-const index = createRoute({ getParentRoute: () => root, path: '/', component: () => <Navigate to="/$module" params={{ module: 'news' }} replace /> });
+const index = createRoute({ getParentRoute: () => root, path: '/adminpanel', component: () => <Navigate to="/adminpanel/$module" params={{ module: 'news' }} replace /> });
 const keys = ['view', 'report', 'event', 'draft', 'source', 'kind', 'section', 'q', 'region', 'language', 'period', 'group', 'flag'] as const;
 export const workspaceRoute = createRoute({
-  getParentRoute: () => root, path: '/$module',
+  getParentRoute: () => root, path: '/adminpanel/$module',
   validateSearch: (input: Record<string, unknown>): WorkspaceSearch =>
     Object.fromEntries(keys.flatMap(key => typeof input[key] === 'string' && input[key] ? [[key, input[key]]] : [])),
   component: function Workspace() {
@@ -29,18 +29,18 @@ export const workspaceRoute = createRoute({
     const search = workspaceRoute.useSearch();
     const navigate = workspaceRoute.useNavigate();
     return <Newsroom module={module} search={search} go={(target, next, replace = false) => {
-      void navigate({ to: '/$module', params: { module: target }, search: next, replace });
+      void navigate({ to: '/adminpanel/$module', params: { module: target }, search: next, replace });
     }} />;
   },
 });
 
 const siteRoute = createRoute({
-  getParentRoute: () => root, path: '/site',
+  getParentRoute: () => root, path: '/',
   validateSearch: (input: Record<string, unknown>): { category?: string } => typeof input.category === 'string' ? { category: input.category } : {},
   component: function Site() { return <SiteHome category={siteRoute.useSearch().category} />; },
 });
 const articleRoute = createRoute({
-  getParentRoute: () => root, path: '/site/$id',
+  getParentRoute: () => root, path: '/article/$id',
   component: function Article() { return <SiteArticle id={articleRoute.useParams().id} />; },
 });
 

@@ -18,10 +18,10 @@ function Frame({ categories, category, children }: { categories: Category[]; cat
     <a className="l1-skip" href="#l1-main">رفتن به متن</a>
     <div className="l1-date"><div className="l1-wrap">{today(new Date())}</div></div>
     <header><div className="l1-wrap">
-      <Link to="/site" search={{}} className="l1-name">اتاق خبر</Link>
+      <Link to="/" search={{}} className="l1-name">اتاق خبر</Link>
       <nav aria-label="بخش‌ها">
-        <Link to="/site" search={{}} activeOptions={{ exact: true }} aria-current={category ? undefined : 'page'}>صفحه نخست</Link>
-        {categories.map(item => <Link key={item.id} to="/site" search={{ category: item.id }} aria-current={category === item.id ? 'page' : undefined}>{item.title}</Link>)}
+        <Link to="/" search={{}} activeOptions={{ exact: true }} aria-current={category ? undefined : 'page'}>صفحه نخست</Link>
+        {categories.map(item => <Link key={item.id} to="/" search={{ category: item.id }} aria-current={category === item.id ? 'page' : undefined}>{item.title}</Link>)}
       </nav>
     </div></header>
     <main id="l1-main" className="l1-wrap">{children}</main>
@@ -37,13 +37,13 @@ function Latest({ stories }: { stories: Story[] }) {
   return <aside className="l1-latest" aria-label="آخرین خبرها">
     <h2>آخرین خبرها</h2>
     <ol>{stories.map(story => <li key={story.id}>
-      <Link to="/site/$id" params={{ id: story.id }}><time dateTime={story.publishedAt}>{time(story.publishedAt)}</time><span>{story.headline}</span></Link>
+      <Link to="/article/$id" params={{ id: story.id }}><time dateTime={story.publishedAt}>{time(story.publishedAt)}</time><span>{story.headline}</span></Link>
     </li>)}</ol>
   </aside>;
 }
 
 function Card({ story, categories }: { story: Story; categories: Category[] }) {
-  return <Link to="/site/$id" params={{ id: story.id }} className="l1-card">
+  return <Link to="/article/$id" params={{ id: story.id }} className="l1-card">
     {story.hasImage ? <img src={imageUrl(story)} alt={story.alt} loading="lazy" /> : <div className="l1-blank" aria-hidden="true">{titleOf(categories, story.category)}</div>}
     <div>
       <b>{titleOf(categories, story.category)}</b>
@@ -60,7 +60,7 @@ function Front({ stories, categories, title }: { stories: Story[]; categories: C
   return <>
     <Heading>{title}</Heading>
     <div className={rest.length ? 'l1-top' : 'l1-top l1-single'}>
-      <Link to="/site/$id" params={{ id: top.id }} className={top.hasImage ? 'l1-hero' : 'l1-hero l1-plain'}>
+      <Link to="/article/$id" params={{ id: top.id }} className={top.hasImage ? 'l1-hero' : 'l1-hero l1-plain'}>
         {top.hasImage && <img src={imageUrl(top)} alt={top.alt} />}
         <div>
           <b>{titleOf(categories, top.category)}</b>
@@ -91,12 +91,13 @@ export const look1: Look = {
   Article: ({ categories, story, note }) => <Frame categories={categories} category={story?.category}>
     {!story ? <p className="l1-note" role="status">{note}</p> : <div className="l1-reading">
       <article>
-        <Link to="/site" search={{ category: story.category }} className="l1-tag">{titleOf(categories, story.category)}</Link>
+        <Link to="/" search={{ category: story.category }} className="l1-tag">{titleOf(categories, story.category)}</Link>
         <h1>{story.headline}</h1>
         {story.lead && <p className="l1-standfirst">{story.lead}</p>}
         <time dateTime={story.publishedAt}>{day(story.publishedAt)}، ساعت {time(story.publishedAt)}</time>
         {story.hasImage && <figure><img src={imageUrl(story)} alt={story.alt} />{story.caption && <figcaption>{story.caption}</figcaption>}</figure>}
         {story.body.split(/\n+/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        {!!story.sources?.length && <p>منبع: {story.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="l1-tag">{source.name}، </a>)}</p>}
       </article>
       <Aside current={story.id} />
     </div>}

@@ -4,13 +4,10 @@ import { IsIn } from 'class-validator';
 import type { DraftText } from '../../../../packages/shared/src';
 import { Database, mode, reviewer } from './database';
 
-const categories = [
-  { id: 'economy', title: 'اقتصاد' }, { id: 'politics', title: 'سیاست' }, { id: 'energy', title: 'انرژی' },
-  { id: 'world', title: 'جهان' }, { id: 'society', title: 'جامعه' },
-];
+const categories = [{ id: 'iran', title: 'اقتصاد ایران' }, { id: 'world', title: 'اقتصاد جهان' }];
 const categoryIds = categories.map(item => item.id);
 const looks = ['look-1'];
-const fields = { id: true, category: true, headline: true, lead: true, alt: true, caption: true, publishedAt: true } as const;
+const fields = { id: true, category: true, headline: true, lead: true, alt: true, caption: true, publishedAt: true, imageUrl: true, sources: true } as const;
 // Editorial citation markers such as [1] are not shown to readers.
 const clean = (text: string) => text.replace(/[ \t]*\[[\d۰-۹٠-٩ ,،–-]+\]/g, '').trim();
 
@@ -34,19 +31,19 @@ export class SiteController {
 
   @Get('articles') async articles(@Query('category') category?: string) {
     const rows = await this.db.article.findMany({
-      where: { mode, ...(typeof category === 'string' ? { category } : {}) },
+      where: { mode, category: typeof category === 'string' ? category : { in: categoryIds } },
       orderBy: { publishedAt: 'desc' }, take: 40, select: fields,
     });
     const pictured = new Set((await this.db.article.findMany({
       where: { id: { in: rows.map(row => row.id) }, image: { not: null } }, select: { id: true },
     })).map(row => row.id));
-    return rows.map(row => ({ ...row, hasImage: pictured.has(row.id) }));
+    return rows.map(row => ({ ...row, hasImage: !!row.imageUrl || pictured.has(row.id) }));
   }
 
   @Get('articles/:id') async article(@Param('id') id: string) {
     const row = await this.db.article.findFirst({ where: { id, mode }, select: { ...fields, body: true, updatedAt: true } });
     if (!row) throw new NotFoundException('خبر پیدا نشد');
-    const hasImage = await this.db.article.count({ where: { id, image: { not: null } } }) > 0;
+    const hasImage = !!row.imageUrl || await this.db.article.count({ where: { id, image: { not: null } } }) > 0;
     return { ...row, hasImage };
   }
 

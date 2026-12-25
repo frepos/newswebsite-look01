@@ -67,14 +67,11 @@ function IntelRows({ rows, open }: { rows: IntelRow[]; open: (id: string) => voi
 
 export function WorldWorkspace({ view, search, onNews }: { view: 'world' | 'discovery'; search: WorkspaceSearch; onNews: OnNews }) {
   const [region, setRegion] = useState('US');
-  const [trendRegion, setTrendRegion] = useState('IR');
-  const [onlyIran, setOnlyIran] = useState(false);
   const collection = view === 'world' ? 'world:' + region : 'discovery';
   const [pages, setPages] = useState<Report[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const query = useNewsQuery<ReportPage>(withQuery('/reports', { region: collection, cursor }), 'world/' + collection + '/' + cursor, true, !cursor ? 45_000 : undefined);
-  const trends = useNewsQuery<Trend[]>(withQuery('/trends', { region: trendRegion, iran: onlyIran }), 'trends/' + trendRegion + '/' + onlyIran, view === 'world', 60_000);
   const current = useNewsQuery<ReportDetail>('/reports/' + search.report, 'report/' + search.report, Boolean(search.report));
   const status = useStatus();
   const patch = useNewsMutation<Report, { id: string; read?: boolean; bookmarked?: boolean; breaking?: boolean }>(
@@ -91,9 +88,9 @@ export function WorldWorkspace({ view, search, onNews }: { view: 'world' | 'disc
   }
 
   return <Page title={view === 'world' ? 'نمای جهان' : 'ایران در جهان'}
-    description={view === 'world' ? 'سرخط‌های بین‌المللی و جستجوهای داغ، به تفکیک منطقه.' : 'گزارش‌های مرتبط با ایران از دیگر رسانه‌ها در Google News.'}
+    description={view === 'world' ? 'سرخط‌های اقتصادی مرتبط با ایران، به تفکیک منطقه.' : 'گزارش‌های مرتبط با ایران از دیگر رسانه‌ها در Google News.'}
     action={view === 'discovery' && <Button onClick={() => onNews({ kind: 'INTERNATIONAL' })}><Globe2 size={17} />چهار رسانه منتخب</Button>}>
-    <div className={view === 'world' ? 'card-grid world-grid' : 'wide-single'}>
+    <div className="wide-single">
       <Card title={view === 'world' ? 'سرخط جهان' : 'کشف پوشش بین‌المللی'} icon={<Globe2 size={18} />}
         action={view === 'world' && <Select aria-label="ویرایش منطقه‌ای Google News" value={region} onChange={event => { setPages([]); setCursor(null); setNextCursor(null); setRegion(event.target.value); }}>
           {['US', 'GB', 'AE'].map(value => <option key={value} value={value}>{labelRegion[value]}</option>)}
@@ -104,16 +101,6 @@ export function WorldWorkspace({ view, search, onNews }: { view: 'world' | 'disc
           : pages.map(item => <FeedItem key={item.id} report={item} active={search.report === item.id} open={() => open(item)} compact />)}
         {nextCursor && <div className="feed-more"><Button disabled={query.isFetching} onClick={() => setCursor(nextCursor)}>مطالب بیشتر</Button></div>}
       </Card>
-      {view === 'world' && <Card title="جستجوهای داغ" icon={<TrendingUp size={18} />} action={<Select aria-label="منطقه Google Trends" value={trendRegion} onChange={event => setTrendRegion(event.target.value)}>
-        {Object.entries(labelRegion).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
-      </Select>}>
-        <div className="section-controls"><label className="check"><input type="checkbox" checked={onlyIran} onChange={event => setOnlyIran(event.target.checked)} />فقط مرتبط با ایران</label><small>Google Trends · جستجوهای روبه‌رشد</small></div>
-        <Result query={trends}>{items => items.length ? <div className="trend-list">{items.map((item, index) => <details key={item.id}>
-          <summary><span>{number(index + 1)}</span><b dir="auto">{item.term}</b>{item.volume && <small dir="ltr">{item.volume}</small>}</summary>
-          <div><p>{datetime(item.publishedAt)} · {labelRegion[item.region]}</p>{item.url && <a href={item.url} target="_blank" rel="noreferrer">مشاهده در Google Trends<ArrowUpLeft size={14} /></a>}
-            {item.related.map(result => <a key={result.url} href={result.url} target="_blank" rel="noreferrer" dir="auto">{result.title}<ArrowUpLeft size={14} /></a>)}</div>
-        </details>)}</div> : <Empty title="جستجوی منطبق در خوراک فعلی دیده نشد" description="این خوراک مجموعه محدودی از جستجوهای روبه‌رشد را نشان می‌دهد." />}</Result>
-      </Card>}
     </div>
     <Modal open={Boolean(search.report)} onOpenChange={open => { if (!open) onNews({ ...search, view, report: undefined }); }} title="مشاهده مطلب">
       <div className="modal-reader"><Result query={current}>{report => <ReportReader key={report.id} report={report}

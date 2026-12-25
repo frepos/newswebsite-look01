@@ -8,7 +8,7 @@ export const defaultPreferences = {
   density: 'comfortable', feedWidth: 372, navCollapsed: false,
   imageModel: 'sunburst', imageStyle: 'photo', imageQuality: 'high', autoReference: true, liveImageSearch: true, imageRatio: 'wide',
 };
-export const mode: NewsMode = process.env.NEWS_MODE === 'demo' ? 'demo' : 'live';
+export const mode: NewsMode = 'live';
 
 export async function bootstrapCatalog(db: PrismaClient) {
   await db.user.upsert({
@@ -22,6 +22,8 @@ export async function bootstrapCatalog(db: PrismaClient) {
   for (const endpoint of endpoints) {
     await db.endpoint.upsert({ where: { id: endpoint.id }, create: endpoint, update: endpoint });
   }
+  // Feeds removed from the catalog must stop being polled; their collected reports are kept.
+  await db.endpoint.updateMany({ where: { id: { notIn: endpoints.map(endpoint => endpoint.id) } }, data: { enabled: false } });
 }
 
 @Injectable()

@@ -9,6 +9,17 @@ Updated 2026-12-21 for **v0-1.3.0-writing-modes-and-photo-references**. Read [AG
 - Web: `publish.tsx` (publish controls, look selector), `site.tsx` (the look contract), `look-1.tsx` and `look-1.css`.
 - Verified only by TypeScript syntax parsing. Run migrate, generate, typecheck, tests and a browser check.
 
+## Phase 0 auto-publishing (2026-12-25, not yet run)
+
+- Supersedes "no automatic publishing" below: `autopublish.ts` rewrites or translates about 30 stories a day with the AI provider. Sections are `iran` and `world`. Demo mode is off and Google Trends collection is removed (some unused back-end code remains).
+- Migration `20261225000000_auto_publish` erases collected news, drafts and published items once.
+
+## Scope, routes and sources (2026-12-24, not yet run)
+
+- Work only on the news module and settings.
+- Public site is at `http://localhost/` (Vite port 80); admin is at `/adminpanel`. Older notes and `tests/newsroom.spec.ts` still use the old addresses and removed feeds.
+- Economy only: general feeds and the JournalistsClub channel are removed from the catalog, live wire queries require the `economy` section, and the site has one category. World headlines and Trends are not filtered.
+
 ## Resume here
 
 - Repository [mellamofarbod/news-module](https://github.com/mellamofarbod/news-module), branch `main`. The last published baseline at this handoff was `v0-1.2.0-source-first-news-workspace` at `a1f576f`. The new version is a local checkpoint. No push requested.

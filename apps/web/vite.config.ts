@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react(), tailwind()],
   server: {
     host: '127.0.0.1',
-    port: 5173,
+    port: 80,
     strictPort: true,
     proxy: { '/api': process.env.NEWSROOM_API_ORIGIN || 'http://127.0.0.1:3417' },
   },

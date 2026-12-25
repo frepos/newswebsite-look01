@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Evidence, FeedFilters, IntelRow, NewsEvent, Report, Revision, SourceKind, Status } from '../../../../packages/shared/src';
-import { defaultKeywords, sources } from './catalog';
+import { defaultKeywords, endpoints, sources } from './catalog';
 import { Collection } from './collection';
 import { canonicalUrl, matchesTerms, normalize, publicUrl, similarity } from './content';
 import { Database, defaultPreferences, mode, reviewer } from './database';
@@ -11,6 +11,8 @@ type ReportRow = Prisma.ReportGetPayload<{ include: typeof includeReport }>;
 const groupInclude = { reports: { include: includeReport, orderBy: [{ sortAt: 'asc' }, { id: 'asc' }] } } satisfies Prisma.EventInclude;
 const wire = {
   collections: { has: 'feed' }, wireEligible: true,
+  // Economy and finance only. Demo data carries no sections, so demo mode is left unfiltered.
+  ...(mode === 'live' ? { sections: { has: 'economy' } } : {}),
   sourceId: { in: sources.filter(s => ['LOCAL', 'INTERNATIONAL', 'SOCIAL'].includes(s.kind)).map(s => s.id) },
 };
 const hour = 3_600_000;
@@ -71,8 +73,8 @@ export class NewsService {
 
   async sources() {
     const rows = await this.db.source.findMany({
-      where: { id: { not: { startsWith: 'publisher:' } } },
-      include: { endpoints: { orderBy: { id: 'asc' } } },
+      where: { id: { in: sources.map(source => source.id) } },
+      include: { endpoints: { where: { id: { in: endpoints.map(endpoint => endpoint.id) } }, orderBy: { id: 'asc' } } },
     });
     const [{ midnight }] = await this.db.$queryRaw<{ midnight: Date }[]>`
       SELECT date_trunc('day', now() AT TIME ZONE 'Asia/Tehran') AT TIME ZONE 'Asia/Tehran' AS midnight`;

@@ -20,7 +20,7 @@ export function PublishControls({ draftId, dirty }: { draftId: string; dirty: bo
     </select>
     <button type="button" disabled={dirty || change.isPending || !category} onClick={() => change.mutate('PUT')}>{published ? 'به‌روزرسانی در سایت' : 'انتشار'}</button>
     {published && <button type="button" disabled={change.isPending} onClick={() => change.mutate('DELETE')}>لغو انتشار</button>}
-    {published && <a href={'/site/' + draftId} target="_blank" rel="noreferrer">دیدن در سایت</a>}
+    {published && <a href={'/article/' + draftId} target="_blank" rel="noreferrer">دیدن در سایت</a>}
   </div>;
 }
 
@@ -36,6 +36,6 @@ export function LookCard() {
       {site.data?.looks.map((look, index) => <option key={look} value={look}>{'ظاهر ' + (index + 1).toLocaleString('fa-IR')}</option>)}
     </select></label>
     {change.error && <p className="error-text">{change.error.message}</p>}
-    <a href="/site" target="_blank" rel="noreferrer">دیدن وب‌سایت</a>
+    <a href="/" target="_blank" rel="noreferrer">دیدن وب‌سایت</a>
   </section>;
 }

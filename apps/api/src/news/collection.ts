@@ -2,7 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { Endpoint, Prisma } from '@prisma/client';
 import { EnvHttpProxyAgent, fetch } from 'undici';
-import { defaultKeywords, sources } from './catalog';
+import { defaultKeywords, economyQuery, sources } from './catalog';
 import { canonicalUrl, CollectedReport, hostMatches, matchesTerms, normalize, parseRss, parseTelegram, parseTrends, similarity } from './content';
 import { Database, mode, reviewer } from './database';
 
@@ -67,7 +67,7 @@ export class Collection implements OnApplicationBootstrap {
       if (endpoint.adapter === 'google' && (endpoint.source.kind === 'INTERNATIONAL' || endpoint.source.kind === 'DISCOVERY')) {
         const terms = keywords.map(normalize).filter(Boolean).slice(0, 20).map(term => '"' + term + '"').join(' OR ');
         const site = endpoint.source.kind === 'INTERNATIONAL' ? 'site:' + new URL(endpoint.source.site).hostname.replace(/^www\./, '') + ' ' : '';
-        url.searchParams.set('q', site + '(' + terms + ')');
+        url.searchParams.set('q', site + '(' + terms + ')' + (site ? ' ' + economyQuery : ''));
       }
       const response = await fetch(url, { dispatcher: client, signal: AbortSignal.timeout(15_000), headers });
       if (response.status !== 304) {
@@ -112,6 +112,9 @@ export class Collection implements OnApplicationBootstrap {
               if (!matchesTerms(report.title + ' ' + report.summary, keywords)) continue;
               if (sources.some(source => source.kind === 'INTERNATIONAL' && hostMatches(report.publisherUrl, source.site))) continue;
             }
+            // World headlines: keep only economic items that also relate to Iran and its surroundings.
+            if (endpoint.source.kind === 'WORLD' && !(matchesTerms(report.title + ' ' + report.summary, wireKeywords.concat('Iranian', 'Hormouz'))
+              && /econom|financ|inflation|bank|market|oil|gas\b|currency|trade|tariff|sanction|price/i.test(report.title + ' ' + report.summary))) continue;
             await this.persist(endpoint, report, now);
           }
         }

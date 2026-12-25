@@ -11,12 +11,13 @@ import { Collection } from './news/collection';
 import { Database } from './news/database';
 import { NewsController } from './news/news.controller';
 import { SiteController } from './news/site.controller';
+import { AutoPublisher } from './news/autopublish';
 import { NewsService } from './news/news.service';
 
 @Module({
   imports: [ScheduleModule.forRoot()],
   controllers: [NewsController, SiteController],
-  providers: [Database, Collection, NewsService, AIProvider, PhotoReferences, DraftImages, NewsAI],
+  providers: [Database, Collection, NewsService, AIProvider, PhotoReferences, DraftImages, NewsAI, AutoPublisher],
 })
 class AppModule {}
 

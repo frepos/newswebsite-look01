@@ -175,7 +175,6 @@ model Draft {
   updatedAt DateTime  @updatedAt
   versions  DraftVersion[]
   image     DraftImage?
-  article   Article?
   @@index([userId, mode, updatedAt])
 }
 model DraftImage {
@@ -202,7 +201,10 @@ model DraftVersion {
 // Published snapshot of a draft: the site shows this, so later edits stay private until republished.
 model Article {
   id          String   @id
-  draft       Draft    @relation(fields: [id], references: [id], onDelete: Cascade)
+  auto        Boolean  @default(false)
+  imageUrl    String?
+  sources     Json     @default("[]")
+  reportIds   String[] @default([])
   mode        String
   category    String
   headline    String
