@@ -1,0 +1,39 @@
+# Dependencies and build output
+node_modules/
+.npm-cache/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Environment files and local credentials
+.env
+.env.*
+!.env.example
+.npmrc
+*.key
+*.pem
+*.p12
+*.pfx
+keys.txt
+*.session
+.aws/
+.agents/
+.codex/
+
+# Test and review output
+.review/
+coverage/
+playwright-report/
+test-results/
+*.log
+
+# Database backups and operating system files
+*.dump
+*.sql.gz
+.DS_Store
+Desktop.ini
+Thumbs.db
+
+# Archives
+*.zip
+*.rar
