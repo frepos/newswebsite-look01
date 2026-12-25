@@ -6,7 +6,8 @@ import { Database, mode, reviewer } from './database';
 
 const categories = [{ id: 'iran', title: 'اقتصاد ایران' }, { id: 'world', title: 'اقتصاد جهان' }];
 const categoryIds = categories.map(item => item.id);
-const looks = ['look-1'];
+// The first entry is the default. Earlier stored values that are no longer listed fall back to it.
+const looks = ['look-01', 'look-00'];
 const fields = { id: true, category: true, headline: true, lead: true, alt: true, caption: true, publishedAt: true, imageUrl: true, sources: true } as const;
 // Editorial citation markers such as [1] are not shown to readers.
 const clean = (text: string) => text.replace(/[ \t]*\[[\d۰-۹٠-٩ ,،–-]+\]/g, '').trim();
@@ -21,7 +22,7 @@ export class SiteController {
 
   @Get() async site() {
     const setting = await this.db.siteSetting.findUnique({ where: { id: 'site' } });
-    return { look: setting?.look ?? looks[0], looks, categories };
+    return { look: setting && looks.includes(setting.look) ? setting.look : looks[0], looks, categories };
   }
 
   @Put('look') async look(@Body() { look }: LookBody) {
@@ -41,9 +42,10 @@ export class SiteController {
   }
 
   @Get('articles/:id') async article(@Param('id') id: string) {
-    const row = await this.db.article.findFirst({ where: { id, mode }, select: { ...fields, body: true, updatedAt: true } });
+    // The address carries only the last 8 characters of the id; a full id also matches.
+    const row = id.length >= 8 ? await this.db.article.findFirst({ where: { id: { endsWith: id }, mode }, select: { ...fields, body: true, updatedAt: true } }) : null;
     if (!row) throw new NotFoundException('خبر پیدا نشد');
-    const hasImage = !!row.imageUrl || await this.db.article.count({ where: { id, image: { not: null } } }) > 0;
+    const hasImage = !!row.imageUrl || await this.db.article.count({ where: { id: row.id, image: { not: null } } }) > 0;
     return { ...row, hasImage };
   }
 

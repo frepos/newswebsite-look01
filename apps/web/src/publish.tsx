@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { siteApi, useSite, type Site } from './site-api';
+import { shortId, siteApi, useSite, type Site } from './site-api';
 
 export function PublishControls({ draftId, dirty }: { draftId: string; dirty: boolean }) {
   const client = useQueryClient();
@@ -20,7 +20,7 @@ export function PublishControls({ draftId, dirty }: { draftId: string; dirty: bo
     </select>
     <button type="button" disabled={dirty || change.isPending || !category} onClick={() => change.mutate('PUT')}>{published ? 'به‌روزرسانی در سایت' : 'انتشار'}</button>
     {published && <button type="button" disabled={change.isPending} onClick={() => change.mutate('DELETE')}>لغو انتشار</button>}
-    {published && <a href={'/article/' + draftId} target="_blank" rel="noreferrer">دیدن در سایت</a>}
+    {published && <a href={'/اخبار-اقتصادی/' + shortId(draftId)} target="_blank" rel="noreferrer">دیدن در سایت</a>}
   </div>;
 }
 
@@ -32,9 +32,15 @@ export function LookCard() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['site'] }),
   });
   return <section className="settings-content">
-    <label>ظاهر وب‌سایت<select value={site.data?.look ?? ''} onChange={event => change.mutate(event.target.value)}>
-      {site.data?.looks.map((look, index) => <option key={look} value={look}>{'ظاهر ' + (index + 1).toLocaleString('fa-IR')}</option>)}
-    </select></label>
+    <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+      <legend>ظاهر وب‌سایت</legend>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', marginBlock: '.5rem' }}>
+        {[...site.data?.looks ?? []].sort().map(look => <label key={look} style={{ display: 'grid', gap: '.35rem', width: '13rem', padding: '.5rem', borderRadius: '.5rem', cursor: 'pointer', border: '2px solid ' + (site.data?.look === look ? '#2f55d4' : '#d5dbe3') }}>
+          <img src={'/looks/' + look + '.png'} alt="" style={{ width: '100%', height: '8rem', objectFit: 'cover', objectPosition: 'top' }} />
+          <span><input type="radio" name="site-look" checked={site.data?.look === look} disabled={change.isPending} onChange={() => change.mutate(look)} /> <bdi dir="ltr">{look}</bdi></span>
+        </label>)}
+      </div>
+    </fieldset>
     {change.error && <p className="error-text">{change.error.message}</p>}
     <a href="/" target="_blank" rel="noreferrer">دیدن وب‌سایت</a>
   </section>;

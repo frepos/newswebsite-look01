@@ -9,6 +9,11 @@ Updated 2026-12-21 for **v0-1.3.0-writing-modes-and-photo-references**. Read [AG
 - Web: `publish.tsx` (publish controls, look selector), `site.tsx` (the look contract), `look-1.tsx` and `look-1.css`.
 - Verified only by TypeScript syntax parsing. Run migrate, generate, typecheck, tests and a browser check.
 
+## Two looks (2026-12-25, not yet run)
+
+- `look-01` (default, from the Figma ver02 design) and `look-00` (the earlier design, kept as fallback). Picked in Settings.
+- Selector thumbnails are `apps/web/public/looks/look-00.png` and `look-01.png`.
+
 ## Phase 0 auto-publishing (2026-12-25, not yet run)
 
 - Supersedes "no automatic publishing" below: `autopublish.ts` rewrites or translates about 30 stories a day with the AI provider. Sections are `iran` and `world`. Demo mode is off and Google Trends collection is removed (some unused back-end code remains).

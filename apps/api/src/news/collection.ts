@@ -64,7 +64,7 @@ export class Collection implements OnApplicationBootstrap {
       if (endpoint.adapter !== 'telegram' && endpoint.etag) headers['if-none-match'] = endpoint.etag;
       if (endpoint.adapter !== 'telegram' && endpoint.modified) headers['if-modified-since'] = endpoint.modified;
       const url = new URL(endpoint.url);
-      if (endpoint.adapter === 'google' && (endpoint.source.kind === 'INTERNATIONAL' || endpoint.source.kind === 'DISCOVERY')) {
+      if (endpoint.adapter === 'google' && !endpoint.id.endsWith('-world') && (endpoint.source.kind === 'INTERNATIONAL' || endpoint.source.kind === 'DISCOVERY')) {
         const terms = keywords.map(normalize).filter(Boolean).slice(0, 20).map(term => '"' + term + '"').join(' OR ');
         const site = endpoint.source.kind === 'INTERNATIONAL' ? 'site:' + new URL(endpoint.source.site).hostname.replace(/^www\./, '') + ' ' : '';
         url.searchParams.set('q', site + '(' + terms + ')' + (site ? ' ' + economyQuery : ''));
@@ -104,10 +104,8 @@ export class Collection implements OnApplicationBootstrap {
             ? parseTelegram(body, new URL(endpoint.source.site).pathname.slice(1))
             : parseRss(body, endpoint.adapter === 'google');
           for (const report of items.slice(0, 100)) {
-            if (endpoint.source.kind === 'INTERNATIONAL') {
-              if (endpoint.adapter === 'google' && !hostMatches(report.publisherUrl, endpoint.source.site)) continue;
-              if (!matchesTerms(report.title + ' ' + report.summary, keywords)) continue;
-            }
+            // International feeds carry general world economy news; Iran relevance only affects ranking.
+            if (endpoint.source.kind === 'INTERNATIONAL' && endpoint.adapter === 'google' && !hostMatches(report.publisherUrl, endpoint.source.site)) continue;
             if (endpoint.source.kind === 'DISCOVERY') {
               if (!matchesTerms(report.title + ' ' + report.summary, keywords)) continue;
               if (sources.some(source => source.kind === 'INTERNATIONAL' && hostMatches(report.publisherUrl, source.site))) continue;
@@ -210,11 +208,14 @@ export class Collection implements OnApplicationBootstrap {
   }
 
   private async group(tx: Transaction, row: {
-    id: string; title: string; summary: string; sortAt: Date; url: string; forwardUrl: string | null; attributedUrls: string[];
+    id: string; sourceId: string; title: string; summary: string; sortAt: Date; url: string; forwardUrl: string | null; attributedUrls: string[];
   }) {
     const window = 36 * 3_600_000;
+    // International and local reports are grouped separately, matching the two publishing pipelines.
+    const international = sources.filter(source => source.kind === 'INTERNATIONAL').map(source => source.id);
     const candidates = await tx.report.findMany({
-      where: { mode, id: { not: row.id }, sortAt: { gte: new Date(row.sortAt.getTime() - window), lte: new Date(row.sortAt.getTime() + window) } },
+      where: { mode, id: { not: row.id }, sourceId: international.includes(row.sourceId) ? { in: international } : { notIn: international },
+        sortAt: { gte: new Date(row.sortAt.getTime() - window), lte: new Date(row.sortAt.getTime() + window) } },
       orderBy: { sortAt: 'desc' }, take: 240,
     });
     const rowLinks = new Set(row.attributedUrls.map(canonicalUrl));

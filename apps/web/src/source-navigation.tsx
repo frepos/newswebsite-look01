@@ -14,6 +14,9 @@ const brands: Record<string, [string, string, string]> = {
   ecoiran: ['اکوایران', 'اکو', '#117c96'], journalists: ['باشگاه روزنامه‌نگاران', 'ب', '#5263aa'],
   bloomberg: ['Bloomberg', 'B', '#1c2332'], economist: ['The Economist', 'E', '#d22d31'],
   cnbc: ['CNBC', 'C', '#564992'], reuters: ['Reuters', 'R', '#dc5a11'],
+  ap: ['Associated Press', 'AP', '#a3252c'], bbc: ['BBC News', 'BBC', '#8c1d18'], cnn: ['CNN', 'CNN', '#b00d0d'],
+  forbes: ['Forbes', 'F', '#333f4d'], wsj: ['Wall Street Journal', 'WSJ', '#2b2b2b'], ft: ['Financial Times', 'FT', '#8a5a3c'],
+  nikkei: ['Nikkei Asia', 'N', '#1d4f91'], asharq: ['Asharq Business', 'A', '#1f6b4f'], foxbusiness: ['Fox Business', 'FOX', '#003a70'],
 };
 export const sourceName = (source: NewsSource) => brands[source.id]?.[0] ?? source.name;
 export function SourceMark({ source, size = 'normal' }: { source: NewsSource; size?: 'normal' | 'small' }) {

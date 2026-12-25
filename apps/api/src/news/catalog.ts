@@ -15,6 +15,15 @@ export const sources: { id: string; name: string; kind: SourceKind; site: string
   { id: 'economist', name: 'اکونومیست', kind: 'INTERNATIONAL', site: 'https://www.economist.com', color: 'red' },
   { id: 'cnbc', name: 'سی‌ان‌بی‌سی', kind: 'INTERNATIONAL', site: 'https://www.cnbc.com', color: 'blue' },
   { id: 'reuters', name: 'رویترز', kind: 'INTERNATIONAL', site: 'https://www.reuters.com', color: 'amber' },
+  { id: 'ap', name: 'آسوشیتدپرس', kind: 'INTERNATIONAL', site: 'https://apnews.com', color: 'red' },
+  { id: 'bbc', name: 'بی‌بی‌سی نیوز', kind: 'INTERNATIONAL', site: 'https://www.bbc.com', color: 'red' },
+  { id: 'cnn', name: 'سی‌ان‌ان', kind: 'INTERNATIONAL', site: 'https://www.cnn.com', color: 'red' },
+  { id: 'forbes', name: 'فوربز', kind: 'INTERNATIONAL', site: 'https://www.forbes.com', color: 'gray' },
+  { id: 'wsj', name: 'وال‌استریت ژورنال', kind: 'INTERNATIONAL', site: 'https://www.wsj.com', color: 'gray' },
+  { id: 'ft', name: 'فایننشال تایمز', kind: 'INTERNATIONAL', site: 'https://www.ft.com', color: 'amber' },
+  { id: 'nikkei', name: 'نیکی آسیا', kind: 'INTERNATIONAL', site: 'https://asia.nikkei.com', color: 'blue' },
+  { id: 'asharq', name: 'اشرق بیزینس', kind: 'INTERNATIONAL', site: 'https://asharqbusiness.com', color: 'green' },
+  { id: 'foxbusiness', name: 'فاکس بیزینس', kind: 'INTERNATIONAL', site: 'https://www.foxbusiness.com', color: 'blue' },
   { id: 'google-iran', name: 'Google News · ایران', kind: 'DISCOVERY', site: 'https://news.google.com', color: 'blue' },
   { id: 'google-world', name: 'Google News · جهان', kind: 'WORLD', site: 'https://news.google.com', color: 'blue' },
   { id: 'manual', name: 'ثبت دستی', kind: 'MANUAL', site: '', color: 'gray' },
@@ -24,7 +33,11 @@ type EndpointConfig = { id: string; sourceId: string; label: string; url: string
 const rss = (id: string, sourceId: string, label: string, url: string, section?: string): EndpointConfig =>
   ({ id, sourceId, label, url, adapter: 'rss', collection: 'feed', section });
 // International search results are limited to economy and finance.
-export const economyQuery = '(economy OR economic OR inflation OR bank OR market OR oil OR currency OR trade)';
+export const economyQuery = '(economy OR economic OR inflation OR "central bank" OR oil OR currency OR trade OR tariffs OR markets)';
+const arabicEconomyQuery = '(اقتصاد OR النفط OR التضخم OR "البنك المركزي" OR التجارة OR الأسواق)';
+const siteOf = (sourceId: string) => 'site:' + new URL(sources.find(source => source.id === sourceId)!.site).hostname.replace(/^www\./, '');
+const search = (id: string, sourceId: string, label: string, url: string): EndpointConfig =>
+  ({ id, sourceId, label, url, adapter: 'google', collection: 'feed', section: 'economy' });
 
 export const endpoints: EndpointConfig[] = [
   rss('irna-economy', 'irna', 'اقتصاد', 'https://www.irna.ir/rss/tp/20', 'economy'),
@@ -33,10 +46,14 @@ export const endpoints: EndpointConfig[] = [
   { id: 'ecoiran-telegram', sourceId: 'ecoiran', label: 'کانال تلگرام', url: 'https://t.me/s/ecoiran_webtv', adapter: 'telegram', collection: 'feed', section: 'economy' },
   rss('bloomberg-markets', 'bloomberg', 'بازارها', 'https://www.bloomberg.com/feeds/markets/news.rss', 'economy'),
   rss('economist-finance-and-economics', 'economist', 'اقتصاد و مالی', 'https://www.economist.com/finance-and-economics/rss.xml', 'economy'),
-  ...['bloomberg', 'economist', 'cnbc', 'reuters'].map(sourceId => ({
-    id: sourceId + '-google', sourceId, label: 'سرخط‌ها از Google News', adapter: 'google',
-    url: google('site:' + new URL(sources.find(source => source.id === sourceId)!.site).hostname.replace(/^www\./, '') + ' (' + iranQuery + ') ' + economyQuery), collection: 'feed', section: 'economy',
-  })),
+  rss('bbc-business', 'bbc', 'اقتصاد', 'https://feeds.bbci.co.uk/news/business/rss.xml', 'economy'),
+  // Every international source is searched for general world economy news, and again for Iran-related news.
+  ...sources.filter(source => source.kind === 'INTERNATIONAL').flatMap(({ id }) => [
+    search(id + '-world', id, 'اقتصاد جهان', id === 'asharq'
+      ? 'https://news.google.com/rss/search?q=' + encodeURIComponent(siteOf(id) + ' ' + arabicEconomyQuery + ' when:2d') + '&hl=ar&gl=AE&ceid=AE:ar'
+      : google(siteOf(id) + ' ' + economyQuery + ' when:2d')),
+    search(id + '-google', id, 'مرتبط با ایران', google(siteOf(id) + ' (' + iranQuery + ') ' + economyQuery)),
+  ]),
   { id: 'google-iran', sourceId: 'google-iran', label: 'رسانه‌های دیگر درباره ایران', url: google(iranQuery), adapter: 'google', collection: 'discovery' },
   ...worldRegions.map(region => ({
     id: 'world-' + region, sourceId: 'google-world', label: 'سرخط جهان · ' + region, adapter: 'google', collection: 'world:' + region,

@@ -55,7 +55,7 @@ function Header({ module, view, go, search }: { module: string; view: NewsTab; g
 
   return <header className="global-header">
     <div className="breadcrumb">
-      <span className="workspace-symbol"><Activity size={17} /></span><strong>اتاق خبر</strong><ChevronLeft size={13} />
+      <span className="workspace-symbol"><Activity size={17} /></span><strong>گراندر آنلاین</strong><ChevronLeft size={13} />
       <span>{current?.label ?? 'اخبار'}</span>{module === 'news' && view !== 'feed' && <><ChevronLeft size={13} /><span>{viewLabels[view]}</span></>}
       {status.data?.mode === 'demo' && <span className="demo-tag">نسخه نمایشی</span>}
     </div>

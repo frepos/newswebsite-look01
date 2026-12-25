@@ -87,7 +87,7 @@ export class NewsService {
         SELECT DISTINCT "sourceId", unnest(sections) AS section FROM "Report"
         WHERE mode = ${mode} AND "wireEligible" AND 'feed' = ANY(collections) ORDER BY 1, 2`,
     ]);
-    const order = ['irna', 'isna', 'tasnim', 'ecoiran', 'journalists', 'bloomberg', 'economist', 'cnbc', 'reuters', 'google-iran', 'google-world', 'google-trends', 'manual'];
+    const order = sources.map(source => source.id);
     return rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).map(source => ({
       ...source, activity: {
         unread: unread.find(item => item.sourceId === source.id)?._count ?? 0,

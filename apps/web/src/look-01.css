@@ -1,0 +1,27 @@
+.grandeur {
+  --gd-ink: #131d29;
+  --gd-paper: #f7f6f2;
+  --gd-muted: #505c68;
+  --gd-line: #dfded8;
+  --gd-gold: #f4a344;
+  --gd-rust: #984612;
+  color: var(--gd-ink);
+  font-family: 'Vazirmatn Variable', Tahoma, sans-serif;
+  font-size: 1rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.grandeur :is(a, button, input):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* Use the public theme's utilities instead of the newsroom's unlayered resets. */
+.grandeur :where(a) { color: revert-layer; }
+.grandeur :where(h1, h2, h3, h4, p) { margin: revert-layer; }
+
+.grandeur .gd-art {
+  background: repeating-linear-gradient(144deg, transparent 0 29px, #c08d541a 29px 30px),
+    radial-gradient(ellipse at 15% 25%, #5a493e, transparent 70%), #182331;
+}

@@ -9,6 +9,7 @@ import './styles.css';
 import './news.css';
 import { Newsroom } from './shell';
 import { SiteArticle, SiteHome } from './site';
+import { newsSection } from './site-api';
 
 export interface WorkspaceSearch extends FeedFilters {
   view?: NewsTab;
@@ -28,6 +29,7 @@ export const workspaceRoute = createRoute({
     const { module } = workspaceRoute.useParams();
     const search = workspaceRoute.useSearch();
     const navigate = workspaceRoute.useNavigate();
+    React.useEffect(() => { document.title = 'گراندر آنلاین | صفحه کنترل اخبار'; }, []);
     return <Newsroom module={module} search={search} go={(target, next, replace = false) => {
       void navigate({ to: '/adminpanel/$module', params: { module: target }, search: next, replace });
     }} />;
@@ -40,8 +42,11 @@ const siteRoute = createRoute({
   component: function Site() { return <SiteHome category={siteRoute.useSearch().category} />; },
 });
 const articleRoute = createRoute({
-  getParentRoute: () => root, path: '/article/$id',
-  component: function Article() { return <SiteArticle id={articleRoute.useParams().id} />; },
+  getParentRoute: () => root, path: '/$section/$slug',
+  component: function Article() {
+    const { section, slug } = articleRoute.useParams();
+    return section === newsSection ? <SiteArticle id={slug.split('-').pop()!} /> : <Navigate to="/" search={{}} replace />;
+  },
 });
 
 const router = createRouter({ routeTree: root.addChildren([index, siteRoute, articleRoute, workspaceRoute]), defaultPreload: 'intent' });
