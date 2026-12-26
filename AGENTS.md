@@ -1,6 +1,10 @@
 # Working on the newsroom
 
-Read [HANDOFF.md](HANDOFF.md) first for the latest state and [README.md](README.md) for setup. Inspect the working tree, recent commits, and tags before editing. Use the current checkout as the source of truth if a note has gone stale.
+## Resume work
+
+1. Inspect the working tree, active branch, upstream, recent commits, and tags. Check the recorded baseline against Git.
+2. Read [HANDOFF.md](HANDOFF.md) and the latest relevant entry in [CHANGELOG.md](CHANGELOG.md). For product work, check the affected user journey, open gaps, and what has been verified. Continue within the user's current scope.
+3. Use [README.md](README.md) for setup and operating instructions. Check the current code when documentation and implementation disagree.
 
 ## User preferences
 
@@ -12,11 +16,15 @@ Read [HANDOFF.md](HANDOFF.md) first for the latest state and [README.md](README.
 ## End of a meaningful implementation run
 
 1. Verify the change. Run relevant tests from the root. For cross-stack changes use `npm run typecheck`, `npm test`, `npm run build`, and `npm run test:e2e`. See README for the demo database and Chrome requirements.
-2. Update HANDOFF.md when behavior, project state, verification, or remaining work changes. Keep it current and compact. Put durable operating instructions in README and standing preferences here.
-3. Choose the version and a short English description yourself. Use `v0-significant.major.minor-few-descriptive-words` with lowercase hyphenated words. Increment significant for a major milestone, major for a substantial feature, minor for a fix or small change. Reset lower places to zero. Check existing local tags first.
+2. Update [HANDOFF.md](HANDOFF.md) when the current state, verification, publication instruction, blocker, or next step changes. Add a brief entry to [CHANGELOG.md](CHANGELOG.md) for a meaningful change, decision, or blocker. Record Tehran time (`Asia/Tehran`), elapsed time, starting point, outcome and verification, and the next step. Mark estimates with `About` and unknown durations with `Unrecorded`.
+3. Choose the highest applicable version increment from the latest release evidenced by Git, including legacy version separators in tags or commit subjects. Use `v0-<significant>.<major>.<minor>-<short-title>` with a short English title in lowercase hyphenated words. Increment `significant` for a milestone, `major` for a substantial feature, or `minor` for a smaller change. Reset lower positions to zero.
 4. Review `git status --short --branch`, the diff, and exactly what will be staged. Stage only relevant changes. Preserve unrelated user edits. Never stage private env files, credentials, generated output, database contents, review artifacts, or test traces. Check `git diff --cached --check`.
-5. Commit locally with the version name as the subject and a brief summary as the body. Create a matching annotated local tag. Verify HEAD and the tag resolve to the same commit. Do not push commits or tags unless explicitly requested. Skip empty commits, unfinished changes that cannot be safely checkpointed, and purely conversational runs.
+5. Commit locally with the version name as the subject and a brief summary as the body. Check any existing tag with that name before creating the matching annotated local tag. Verify HEAD and the tag resolve to the same commit. Respect any active hold on committing. Skip empty commits, unfinished changes that cannot be safely checkpointed, and purely conversational runs.
 6. Report the local version, verification, and any limitations. Mention any work deliberately left uncommitted.
+
+## Publication
+
+Push only with explicit authorization. Follow the latest publishing instruction, push the intended branch and its matching tag, verify both remote refs, and record the outcome in [HANDOFF.md](HANDOFF.md).
 
 ## Operational care
 

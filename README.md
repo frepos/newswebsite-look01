@@ -44,16 +44,9 @@ npm run dev
 
 Check that <http://localhost/> shows news, a story opens, and switching skins works under تنظیمات at <http://localhost/adminpanel>. A passing type check does not prove the pages work.
 
-### Commit and push
+### Commit and publish
 
-```powershell
-git add -A
-git status            # check that no .env file is listed: it holds your API key
-git commit -m "Describe the change"
-git push
-```
-
-`.env.example` may be listed, because it holds no secrets.
+Follow the [repository workflow](AGENTS.md) for staging specific files, checking the staged diff, creating a versioned local commit and annotated tag, and publishing when authorized.
 
 ### Good to know
 

@@ -1,50 +1,43 @@
 # Newsroom handoff
 
-Updated 2026-12-21 for **v0-1.3.0-writing-modes-and-photo-references**. Read [AGENTS.md](AGENTS.md) for the user's working preferences and local commit policy. Use [README.md](README.md) for startup, configuration, LAN deployment and tests.
+Last reviewed 2026-12-26. See [AGENTS.md](AGENTS.md) for the repository workflow, [CHANGELOG.md](CHANGELOG.md) for dated work, and [README.md](README.md) for setup and tests.
 
-## Publishing and public site (2026-12-24, not yet run)
+## Checkout and publication
 
-- Supersedes the older "no approvals, self-contained monitoring" scope: saved drafts can now be published manually to a website at `/site`. Still no approval workflow, sign-in or automatic publishing.
-- `api/src/news/site.controller.ts` (`/api/v1/site`) holds categories and looks. `Article` is a snapshot of a draft; deleting the draft removes it. Migration `20261224000000_publishing`.
-- Web: `publish.tsx` (publish controls, look selector), `site.tsx` (the look contract), `look-1.tsx` and `look-1.css`.
-- Verified only by TypeScript syntax parsing. Run migrate, generate, typecheck, tests and a browser check.
+- `main` tracks `origin/main`. At the start of this review, the working tree was clean at `66aa1c4`, one commit ahead of the local upstream ref at `bb43bc1`. Use Git to refresh both refs before relying on this snapshot.
+- Workflow checkpoint `v0-1.1.1-adopt-newsroom-workflow`. Publication requires explicit authorization. Remote publication and deployed versions were outside this review.
 
-## Two skins (2026-12-26, not yet run)
+## Current capabilities and evidence
 
-- `skin01` (default) and `skin00` (fallback). Picked in Settings. Migration `20261226000000_skins` renames the stored setting.
-- Selector thumbnails are in `apps/web/public/skins/`. The brand name was removed; the website shows the gem icon only.
+- The public homepage is `/`, and article links use `/اخبار-اقتصادی/<slug>`. The internal workspace starts at `/adminpanel` and redirects to `/adminpanel/news`. News and Settings are the working modules in the Persian RTL shell. The admin uses a shared reviewer on a trusted network.
+- Editors can monitor sources, write or generate drafts, add lead images, and publish saved drafts. The public site renders `skin00`, `skin01`, and `skin02`, selectable in Settings. `skin01` is the fallback. The site API serves categories, settings, and published articles under `/api/v1/site`.
+- The scheduled publisher uses the configured AI provider to rewrite or translate collected reports. Current daily caps are 20 stories for Iran and 10 for World.
+- Routes, skin registration, and publisher configuration were checked in source on 2026-12-26. Browser behavior, live provider execution, database migration state, and deployment remain unverified for this checkout.
 
-## Phase 0 auto-publishing (2026-12-25, not yet run)
+## Open gaps and next review
 
-- Supersedes "no automatic publishing" below: `autopublish.ts` rewrites or translates about 30 stories a day with the AI provider. Sections are `iran` and `world`. Demo mode is off and Google Trends collection is removed (some unused back-end code remains).
-- Migration `20261225000000_auto_publish` erases collected news, drafts and published items once.
+| ID | Gap and impact | Status | Evidence or next action |
+| --- | --- | --- | --- |
+| NEWS-01 | Browser coverage uses earlier routes and Google Trends controls. | Open | Review [the Playwright suite](tests/newsroom.spec.ts) against current navigation and fixtures before relying on it for release evidence. |
+| NEWS-02 | Publishing and skin switching lack current runtime evidence. | Open | Use an isolated PostgreSQL database and fixture provider. Verify a saved draft publishes to `/`, its article link opens, each skin renders, and the scheduled publisher produces a story from eligible fixture reports. |
 
-## Scope, routes and sources (2026-12-24, not yet run)
+## Operational notes
 
-- Work only on the news module and settings.
-- Public site is at `http://localhost/` (Vite port 80); admin is at `/adminpanel`. Older notes and `tests/newsroom.spec.ts` still use the old addresses and removed feeds.
-- Economy only: general feeds and the JournalistsClub channel are removed from the catalog, live wire queries require the `economy` section, and the site has one category. World headlines and Trends are not filtered.
-
-## Resume here
-
-- Repository [mellamofarbod/news-module](https://github.com/mellamofarbod/news-module), branch `main`. The last published baseline at this handoff was `v0-1.2.0-source-first-news-workspace` at `a1f576f`. The new version is a local checkpoint. No push requested.
-- Inspect `git status --short --branch`, `git log -3 --oneline --decorate` and `git tag --sort=-version:refname`. Verify services before starting another instance. Local development uses Vite on 5173, Nest on 3417, PostgreSQL via Compose on 5433, and Swagger at `/api/docs`.
+- Review migration status and back up existing data before applying pending migrations. `20261225000000_auto_publish` truncates reports, events, trends, drafts, and articles with `CASCADE`. `20261224000000_publishing` adds publishing and `20261226000000_skins` renames the stored skin setting.
+- Verify running services before starting another instance. Development defaults are Vite on port 80 and Nest on 3417. Compose maps PostgreSQL to 5433 by default. Swagger is at `/api/docs` on the API server.
 - On Windows, run commands from the workspace root. Use `npm.cmd` if PowerShell blocks npm scripts. Read Persian files with UTF-8. If Prisma reports EPERM on its Windows DLL, stop only this project's API worker before generating the client, then restart it.
-- The shared reviewer is intended for a trusted internal network. No per-person sign-in. Use private env files per machine. Deploy separately on the target LAN PC with Docker Compose on port 8080. A Git checkout does not contain local credentials, database contents or images.
+- Keep private environment files per machine. Follow the README for Docker Compose and LAN settings.
 
-## Product and code map
+## Implementation notes
 
-- Seven right-rail modules in a Persian RTL React/TypeScript shell. News and Settings are operational. Dashboard, Stories, Programs, Rundown and Asset Management remain future work. Keep the desktop and laptop feed, filters and reader accessible at narrower widths.
 - `apps/web/src` contains TanStack Router, Query and Zustand state. Start with shell.tsx, workspace.tsx and views.tsx. The Tiptap editor stores plain text. Keep its delayed initialization and destroyed-editor checks.
 - `apps/api/src/news` contains Nest controllers and services. Shared types live in `packages/shared/src`. Prisma and PostgreSQL are under `apps/api/prisma`. Apply migrations rather than resetting the database. The API prefix is `/api/v1/news`.
-- Live collection checks public feeds every five minutes and supports manual refresh, source and section settings, coverage gaps and manual reports. Demo data is separate by mode. Watch alerts, Intel and lineage are editorial aids. Similarity and first observation provide evidence of related coverage but cannot prove origin.
-- Sources include IRNA, ISNA, Tasnim, the public Telegram channels ecoiran_webtv and JournalistsClub1, plus Iran coverage from Bloomberg, The Economist, CNBC and Reuters. Google News provides broader discovery and world headlines. Google Trends shows regional searches. Preserve original headlines with optional Persian translation.
+- The live catalog and collection code define the active sources and refresh behavior. Similarity and first observation help editors identify related coverage.
 
 ## News workspace decisions
 
 - The News team works independently of a separate editorial management app. Keep this module self-contained with a rolling اخبار روز wire, a single ایجاد خبر action and اخبار تولیدشده. Do not add approvals, assignments or a separate production navigation hierarchy.
-- source-navigation.tsx and workspace.tsx handle the nine-source sidebar, time and group views, health and source filters. telegram.tsx renders individual channels. Retrieval is periodic, public and sometimes incomplete. Disabled, stale and partial coverage states are separate from publishing activity.
-- International collection uses only Iran, Tehran and Hormuz, case-insensitive, as whole words in the headline or summary. Migration 20261221000000_newswire applies this rule to historical rows via the generated wireEligible column. Keep collection and SQL rules aligned. Google discovery and Trends keep the configurable keyword list.
+- source-navigation.tsx and workspace.tsx handle the source sidebar, time and group views, health and source filters. telegram.tsx renders individual channels. Retrieval is periodic, public and sometimes incomplete. Disabled, stale and partial coverage states are separate from publishing activity.
 - news-maker.tsx handles the modal, source selection, manual articles, explicit AI generation and archive. One in-memory session survives minimization. The underlying newswire stays mounted. Save before reload. Suggestions use event membership and text similarity over a 48-hour window, with at most five results and no model call. Never auto-attach suggestions.
 - API additions include source activity on GET /sources, filtered event coverage, GET /suggestions, GET /archive with search and cursor pagination, POST /drafts for manual writing and DELETE /drafts/:id. Draft updates can change sources. Deletion cascades to image and versions.
 
@@ -57,7 +50,9 @@ Updated 2026-12-21 for **v0-1.3.0-writing-modes-and-photo-references**. Read [AG
 - One DraftImage per draft stores PNG bytes, revision, model, prompt and editable descriptions. GET/POST/DELETE on `/drafts/:id/image` handle status, generation and removal. The revision URL serves PNG bytes separately. PATCH on the draft saves text and caption/alt together. Revision and job checks protect against stale writes.
 - draft-image.tsx polls pending jobs and previews current edits and citations. The crop is presentation-only. A failed replacement keeps the previous image. Successful replacement clears its descriptions. No automatic credit label. Version history covers article text only. Jobs run in the API process and interrupted jobs can be retried after nine minutes.
 
-## Verification
+## Historical verification (December 2026)
+
+The following results were recorded before the later publishing and skin changes.
 
 - Prisma migration `20261220000200_draft_image` applied to the local DB and tested on empty PostgreSQL. Original PNG bytes and caption survived an isolated database container restart.
 - For v0-1.3.0, applied both new migrations locally and regenerated Prisma. The old seeded illustration style switches to photography and legacy reviewer profiles start on Sunburst at high quality. Type checks, builds, 16 backend tests and 12 Chrome tests passed. The Vite main JS chunk warning remains at roughly 511 kB. Verified the maker at 1366, 1024 and 420 pixels. Browser tests use the fixture provider.
