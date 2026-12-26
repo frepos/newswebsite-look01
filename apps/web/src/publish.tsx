@@ -36,7 +36,7 @@ export function SkinCard() {
       <legend>پوسته وب‌سایت</legend>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', marginBlock: '.5rem' }}>
         {[...site.data?.skins ?? []].sort().map(skin => <label key={skin} style={{ display: 'grid', gap: '.35rem', width: '13rem', padding: '.5rem', borderRadius: '.5rem', cursor: 'pointer', border: '2px solid ' + (site.data?.skin === skin ? '#2f55d4' : '#d5dbe3') }}>
-          <img src={'/skins/' + skin + '.png'} alt="" style={{ width: '100%', height: '8rem', objectFit: 'cover', objectPosition: 'top' }} />
+          <img src={'/skins/' + skin + '.png'} alt="" onError={event => { if (!event.currentTarget.src.endsWith('.svg')) event.currentTarget.src = '/skins/' + skin + '.svg'; }} style={{ width: '100%', height: '8rem', objectFit: 'cover', objectPosition: 'top' }} />
           <span><input type="radio" name="site-skin" checked={site.data?.skin === skin} disabled={change.isPending} onChange={() => change.mutate(skin)} /> <bdi dir="ltr">{skin}</bdi></span>
         </label>)}
       </div>

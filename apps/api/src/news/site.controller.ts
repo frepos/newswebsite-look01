@@ -7,7 +7,7 @@ import { Database, mode, reviewer } from './database';
 const categories = [{ id: 'iran', title: 'اقتصاد ایران' }, { id: 'world', title: 'اقتصاد جهان' }];
 const categoryIds = categories.map(item => item.id);
 // The first entry is the default. Earlier stored values that are no longer listed fall back to it.
-const skins = ['skin01', 'skin00'];
+const skins = ['skin01', 'skin00', 'skin02'];
 const fields = { id: true, category: true, headline: true, lead: true, alt: true, caption: true, publishedAt: true, imageUrl: true, sources: true } as const;
 // Editorial citation markers such as [1] are not shown to readers.
 const clean = (text: string) => text.replace(/[ \t]*\[[\d۰-۹٠-٩ ,،–-]+\]/g, '').trim();

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { skin00 } from './skin00';
 import { skin01 } from './skin01';
+import { skin02 } from './skin02';
 import { useSite, type Category, type FullStory, type Site, type Story } from './site-api';
 
 // Every skin provides these two pages from the same data. Add a new one here and in the API's `skins`.
@@ -8,7 +9,7 @@ export interface Skin {
   Home: ComponentType<{ categories: Category[]; category?: string; stories: Story[]; note?: string }>;
   Article: ComponentType<{ categories: Category[]; story?: FullStory; note?: string }>;
 }
-const skins: Record<string, Skin> = { skin00, skin01 };
+const skins: Record<string, Skin> = { skin00, skin01, skin02 };
 const loading = 'در حال دریافت…';
 
 export function SiteHome({ category }: { category?: string }) {
