@@ -24,20 +24,20 @@ export function PublishControls({ draftId, dirty }: { draftId: string; dirty: bo
   </div>;
 }
 
-export function LookCard() {
+export function SkinCard() {
   const client = useQueryClient();
   const site = useSite<Site>();
   const change = useMutation({
-    mutationFn: (look: string) => siteApi('/look', 'PUT', { look }),
+    mutationFn: (skin: string) => siteApi('/skin', 'PUT', { skin }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['site'] }),
   });
   return <section className="settings-content">
     <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend>ظاهر وب‌سایت</legend>
+      <legend>پوسته وب‌سایت</legend>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', marginBlock: '.5rem' }}>
-        {[...site.data?.looks ?? []].sort().map(look => <label key={look} style={{ display: 'grid', gap: '.35rem', width: '13rem', padding: '.5rem', borderRadius: '.5rem', cursor: 'pointer', border: '2px solid ' + (site.data?.look === look ? '#2f55d4' : '#d5dbe3') }}>
-          <img src={'/looks/' + look + '.png'} alt="" style={{ width: '100%', height: '8rem', objectFit: 'cover', objectPosition: 'top' }} />
-          <span><input type="radio" name="site-look" checked={site.data?.look === look} disabled={change.isPending} onChange={() => change.mutate(look)} /> <bdi dir="ltr">{look}</bdi></span>
+        {[...site.data?.skins ?? []].sort().map(skin => <label key={skin} style={{ display: 'grid', gap: '.35rem', width: '13rem', padding: '.5rem', borderRadius: '.5rem', cursor: 'pointer', border: '2px solid ' + (site.data?.skin === skin ? '#2f55d4' : '#d5dbe3') }}>
+          <img src={'/skins/' + skin + '.png'} alt="" style={{ width: '100%', height: '8rem', objectFit: 'cover', objectPosition: 'top' }} />
+          <span><input type="radio" name="site-skin" checked={site.data?.skin === skin} disabled={change.isPending} onChange={() => change.mutate(skin)} /> <bdi dir="ltr">{skin}</bdi></span>
         </label>)}
       </div>
     </fieldset>

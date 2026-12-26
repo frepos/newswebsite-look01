@@ -2,19 +2,127 @@
 
 Persian RTL workspace for public-source monitoring, editorial investigation, and source-based drafting. News is the first operational module in the shared shell.
 
-## Run on the LAN
+## Instructions and how to
 
-On the host PC, install Docker with Compose and copy this project. Copy the root settings template to `.env` once. Set `NEWSROOM_BIND_IP` in that file to the host PC's LAN address, and transfer your private `apps/api/.env` separately if you want AI enabled. The backend file supplies AI settings and `NEWS_MODE`. Inside Docker the API uses the Compose database automatically.
+### Start the app (without Docker)
+
+1. Start PostgreSQL, because the API stops with `Can't reach database server` if it is not running. In PowerShell **run as Administrator**:
+
+   ```powershell
+   Get-Service postgresql*                  # shows the exact service name and status
+   Start-Service postgresql-x64-16          # use the name shown above
+   Test-NetConnection 127.0.0.1 -Port 5432  # TcpTestSucceeded should be True
+   ```
+
+   If PostgreSQL was not installed as a Windows service, start it with its data folder instead: `pg_ctl -D "<data-folder>" start`.
+
+2. From the project folder:
+
+   ```powershell
+   npm run dev
+   ```
+
+3. Wait for `Nest application successfully started`, then open <http://localhost/> (website) or <http://localhost/adminpanel> (admin). `ECONNREFUSED` lines before that message only mean the API is still starting.
+
+Stop the app with `Ctrl+C`.
+
+### After pulling or changing code (without Docker)
 
 ```powershell
-docker compose up -d --build --wait
+npm install           # picks up any new packages
+npm run db:generate   # rebuilds the database client to match the schema
+npm run db:migrate    # applies new database changes
+npm run dev           # starts the API and the website
 ```
 
-Open `http://<host-LAN-IP>:8080/news` for the newsroom and `http://<host-LAN-IP>:8080/api/docs` for Swagger. Allow inbound TCP `8080` on the host's private network if the firewall blocks it. LAN users share the reviewer profile, so grant access only to trusted devices. Only the web port listens on the LAN. The database's loopback port supports local development.
+### Before committing
 
-The API applies migrations on startup. PostgreSQL keeps data in the Compose volume. To carry existing reports, bookmarks, watches and drafts to another PC, restore a PostgreSQL backup into the new database before starting the app. To reload changes to `apps/api/.env`, run `docker compose up -d --force-recreate api`.
+```powershell
+npm run typecheck     # the Docker build fails on type errors that `npm run dev` ignores
+npm run dev
+```
 
-## Develop locally
+Check that <http://localhost/> shows news, a story opens, and switching skins works under تنظیمات at <http://localhost/adminpanel>. A passing type check does not prove the pages work.
+
+### Commit and push
+
+```powershell
+git add -A
+git status            # check that no .env file is listed: it holds your API key
+git commit -m "Describe the change"
+git push
+```
+
+`.env.example` may be listed, because it holds no secrets.
+
+### Good to know
+
+- Run either the Docker or the non-Docker version, not both: each uses port 80.
+- Ignore the Prisma and npm update notices for now. A major Prisma upgrade can break the app and should be done on its own.
+- `npm run db:migrate` can change or erase data. Read new migration files and back up anything you need first.
+
+## Quick start (Windows, no Docker)
+
+Needs Node.js 22.12+ and PostgreSQL 16.
+
+1. Create the database once, in SQL Shell (psql):
+
+   ```sql
+   CREATE USER newsroom WITH PASSWORD 'newsroom_dev';
+   CREATE DATABASE newsroom OWNER newsroom;
+   ```
+
+2. Copy `apps/api/.env.example` to `apps/api/.env` (the only settings file you need) and set:
+
+   ```
+   DATABASE_URL=postgresql://newsroom:newsroom_dev@127.0.0.1:5432/newsroom?schema=public
+   AI_BASE_URL=https://your-provider/v1
+   AI_API_KEY=your-key
+   AI_MODEL=your-model
+   AI_API_STYLE=chat
+   ```
+
+3. From the project folder:
+
+   ```powershell
+   npm install
+   npm run db:generate
+   npm run db:migrate
+   npm run dev
+   ```
+
+- Website: <http://localhost/>
+- Admin panel: <http://localhost/adminpanel> (no sign-in; skins are chosen under تنظیمات)
+
+After pulling changes, run step 3 again. Port 80 must be free. Automatic publishing needs the AI settings.
+
+## Quick start (Docker)
+
+Needs only Docker Desktop (or Docker with Compose) and internet access. Node.js and PostgreSQL are not needed.
+
+1. Get the project: `git clone <repository-url>`, then open the project folder.
+2. Copy `apps/api/.env.example` to `apps/api/.env` and set `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` and `AI_API_STYLE`. This file is not in Git, so bring it to each machine yourself. Compose sets the database address for you.
+3. Run:
+
+   ```powershell
+   docker compose up -d --build --wait
+   ```
+
+- Website: <http://localhost/>
+- Admin panel: <http://localhost/adminpanel>
+- Logs: `docker compose logs -f api`
+- Stop: `docker compose down` (data is kept; adding `-v` erases it)
+- Update: `git pull`, then run step 3 again. Database migrations apply on startup.
+
+Port 80 must be free, so stop `npm run dev` first. The Docker database starts empty and is separate from a locally installed PostgreSQL.
+
+### Open it from other devices on your network
+
+Create a `.env` file in the project root containing `NEWSROOM_BIND_IP=<this PC's LAN address>`, then run step 3 again. There is no sign-in, so use only a trusted network.
+
+If you need a proxy, use `HTTPS_PROXY=http://host.docker.internal:<port>` in `apps/api/.env`; `127.0.0.1` points to the container itself.
+
+## Develop locally (with a Docker database)
 
 Install Node.js 22.12 or newer and start Docker. From the workspace root in PowerShell:
 
@@ -27,7 +135,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Keep an existing private `apps/api/.env` when repeating setup. Open [the newsroom](http://127.0.0.1:5173/news) and [Swagger](http://127.0.0.1:3417/api/docs). Both development services bind to localhost. To use a different API port, set `PORT` in the backend env and `NEWSROOM_API_ORIGIN` in the shell that launches Vite.
+Keep an existing private `apps/api/.env` when repeating setup. Open [the website](http://localhost/), [the admin panel](http://localhost/adminpanel) and [Swagger](http://127.0.0.1:3417/api/docs). Both development services bind to localhost. To use a different API port, set `PORT` in the backend env and `NEWSROOM_API_ORIGIN` in the shell that launches Vite.
 
 The initial collection starts with the API. The News feed exposes a manual update and displays a banner when new reports can be loaded. Open **مدیریت منابع** for individual feed status. Direct RSS, public Telegram previews, Google News and Google Trends have different coverage and may change independently. Google News records carry their publisher attribution and link. Telegram previews offer a recent public window. The collector stores available text and metadata and links back to the publisher.
 

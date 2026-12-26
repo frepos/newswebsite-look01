@@ -1,4 +1,4 @@
-import { LookCard } from './publish';
+import { SkinCard } from './publish';
 import { Activity, ArrowLeft, ArrowUpLeft, Bell, Bookmark, Database, Globe2, Image, Newspaper, Plus, Radio, RefreshCw, Settings, Sparkles, TrendingUp, Trash2, Zap } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import type { Draft, DraftText, Intel, IntelRow, NewsSource, NewsTab, Preferences, Report, ReportDetail, ReportPage, SavedSearch, SourceGroup, Trend, Watch } from '@newsroom/shared';
@@ -144,7 +144,7 @@ function SourceSettings({ settings, sources, onNews, changePreferences }: { sett
         <p>ارائه‌دهنده سازگار با OpenAI از طریق متغیرهای محیطی سرور تنظیم می‌شود.</p>
         <code dir="ltr">AI_BASE_URL · AI_API_KEY · AI_MODEL</code>
       </div></Card>
-      <LookCard />
+      <SkinCard />
     </div>}
     {settings && <Card title="تصویر اصلی خبر" icon={<Image size={18} />}>
       <div className="settings-content image-settings">

@@ -220,5 +220,5 @@ model Article {
 }
 model SiteSetting {
   id   String @id
-  look String
+  skin String
 }

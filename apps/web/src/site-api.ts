@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 export interface Category { id: string; title: string }
-export interface Site { look: string; looks: string[]; categories: Category[] }
+export interface Site { skin: string; skins: string[]; categories: Category[] }
 export interface Story { id: string; category: string; headline: string; lead: string; alt: string; caption: string; publishedAt: string; hasImage: boolean; imageUrl?: string | null; sources?: { name: string; url: string }[] }
 export interface FullStory extends Story { body: string; updatedAt: string }
 

@@ -2,11 +2,10 @@ import { Link } from '@tanstack/react-router';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowLeft, CalendarDays, Clock3, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Look } from './site';
+import type { Skin } from './site';
 import { imageUrl, storyParams, useSite, type Category, type Story } from './site-api';
-import './look-01.css';
+import './skin01.css';
 
-const name = 'گراندر آنلاین';
 const makeFormatter = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', ...options });
 const date = makeFormatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const day = makeFormatter({ day: 'numeric', month: 'long' });
@@ -24,10 +23,7 @@ function Gem({ size = 24 }: { size?: number }) {
 }
 
 function Brand({ footer = false }: { footer?: boolean }) {
-  return <span className={`inline-flex items-center gap-2 whitespace-nowrap font-black ${footer ? 'text-lg' : 'text-xl sm:text-[26px]'}`}>
-    <span className={footer ? 'text-[var(--gd-gold)]' : 'text-[var(--gd-rust)]'}><Gem size={footer ? 24 : 32} /></span>
-    <span>گراندر <span className={footer ? '' : 'text-[var(--gd-rust)]'}>آنلاین</span></span>
-  </span>;
+  return <span className={footer ? 'text-[var(--gd-gold)]' : 'text-[var(--gd-rust)]'}><Gem size={footer ? 28 : 36} /></span>;
 }
 
 function normalize(value: string) {
@@ -86,7 +82,7 @@ function Frame({ categories, category, pageTitle, children }: { categories: Cate
         </div>
       </div>
       <div className={`${wrap} grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 lg:grid-cols-[1fr_auto_1fr]`}>
-        <Link to="/" search={{}} aria-label={`${name}، صفحه نخست`} className="my-3 inline-flex min-h-11 w-fit items-center sm:my-5"><Brand /></Link>
+        <Link to="/" search={{}} aria-label="صفحه نخست" className="my-3 inline-flex min-h-11 w-fit items-center sm:my-5"><Brand /></Link>
         <nav aria-label="بخش‌های خبری" className="col-span-2 row-start-2 flex flex-wrap items-stretch gap-x-3 sm:gap-x-7 lg:col-span-1 lg:row-start-1 lg:h-full">
           <Link to="/" search={{ category: undefined }} activeOptions={{ exact: true, explicitUndefined: true }} className={navClass(!category)}>صفحه نخست</Link>
           {categories.map(item => <Link key={item.id} to="/" search={{ category: item.id }} activeOptions={{ exact: true }}
@@ -98,7 +94,7 @@ function Frame({ categories, category, pageTitle, children }: { categories: Cate
     <main ref={main} tabIndex={-1} id="grandeur-main" className={`${wrap} shrink-0 grow pb-12 pt-6 sm:pt-8`}>{children}</main>
     <footer className="shrink-0 border-t-4 border-[var(--gd-gold)] bg-[var(--gd-ink)] text-white">
       <div className={`${wrap} flex flex-wrap items-center justify-between gap-x-5 gap-y-3 py-5`}>
-        <Link to="/" search={{}} className="flex min-h-11 items-center"><Brand footer /></Link>
+        <Link to="/" search={{}} aria-label="صفحه نخست" className="flex min-h-11 items-center"><Brand footer /></Link>
         <p className="text-sm text-[#d8dee6]">اخبار و تحلیل اقتصاد ایران و جهان</p>
       </div>
     </footer>
@@ -188,15 +184,15 @@ function Related({ current }: { current: string }) {
   return stories?.length ? <Latest stories={stories} /> : null;
 }
 
-export const look01: Look = {
+export const skin01: Skin = {
   Home: ({ categories, category, stories, note }) => {
     const title = titleOf(categories, category) ?? (category ? 'خبرهای این بخش' : 'در صدر خبرها');
-    return <Frame categories={categories} category={category} pageTitle={category ? `${title} | ${name}` : `${name} | مرجع اخبار اقتصادی`}>
+    return <Frame categories={categories} category={category} pageTitle={category ? title : 'مرجع اخبار اقتصادی'}>
       <Heading title={title} level="h1" />
       {note ? <p role="status" className="border border-[var(--gd-line)] bg-white px-4 py-12 text-center text-[var(--gd-muted)]">{note}</p> : <Front key={category ?? 'home'} stories={stories} categories={categories} category={category} />}
     </Frame>;
   },
-  Article: ({ categories, story, note }) => <Frame categories={categories} category={story?.category} pageTitle={`${story?.headline ?? 'خبر'} | ${name}`}>
+  Article: ({ categories, story, note }) => <Frame categories={categories} category={story?.category} pageTitle={story?.headline ?? 'خبر'}>
     {!story ? <p role="status" className="border border-[var(--gd-line)] bg-white px-4 py-12 text-center text-[var(--gd-muted)]">{note}</p> : <>
       <Link to="/" search={{}} className={`mb-3 inline-flex min-h-11 items-center gap-2 hover:underline ${topical}`}>صفحه نخست <ArrowLeft size={17} aria-hidden="true" /></Link>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2.34fr)_minmax(0,1fr)]">

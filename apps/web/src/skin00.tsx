@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import type { Look } from './site';
+import type { Skin } from './site';
 import { imageUrl, storyParams, useSite, type Category, type Story } from './site-api';
-import './look-00.css';
+import './skin00.css';
 
 const format = (options: Intl.DateTimeFormatOptions) => {
   const formatter = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', ...options });
@@ -13,19 +13,25 @@ const day = format({ day: 'numeric', month: 'long' });
 const time = format({ hour: '2-digit', minute: '2-digit' });
 const titleOf = (categories: Category[], id?: string) => categories.find(item => item.id === id)?.title;
 
+function Gem() {
+  return <svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path transform="rotate(12 12 12)" d="M2 9 6.5 4h11L22 9 12 21 2 9Zm0 0h20M9.5 4 7.5 9 12 21 16.5 9l-2-5" />
+  </svg>;
+}
+
 function Frame({ categories, category, children }: { categories: Category[]; category?: string; children: ReactNode }) {
   return <div className="look-1" dir="rtl" lang="fa">
     <a className="l1-skip" href="#l1-main">رفتن به متن</a>
     <div className="l1-date"><div className="l1-wrap">{today(new Date())}</div></div>
     <header><div className="l1-wrap">
-      <Link to="/" search={{}} className="l1-name">گراندر آنلاین</Link>
+      <Link to="/" search={{}} className="l1-name" aria-label="صفحه نخست"><Gem /></Link>
       <nav aria-label="بخش‌ها">
         <Link to="/" search={{}} activeOptions={{ exact: true }} aria-current={category ? undefined : 'page'}>صفحه نخست</Link>
         {categories.map(item => <Link key={item.id} to="/" search={{ category: item.id }} aria-current={category === item.id ? 'page' : undefined}>{item.title}</Link>)}
       </nav>
     </div></header>
     <main id="l1-main" className="l1-wrap">{children}</main>
-    <footer><div className="l1-wrap">گراندر آنلاین</div></footer>
+    <footer><div className="l1-wrap"><Gem /></div></footer>
   </div>;
 }
 
@@ -84,7 +90,7 @@ function Aside({ current }: { current: string }) {
   return stories?.length ? <Latest stories={stories} /> : null;
 }
 
-export const look00: Look = {
+export const skin00: Skin = {
   Home: ({ categories, category, stories, note }) => <Frame categories={categories} category={category}>
     {note ? <p className="l1-note" role="status">{note}</p> : <Front stories={stories} categories={categories} title={titleOf(categories, category) ?? 'در صدر خبرها'} />}
   </Frame>,

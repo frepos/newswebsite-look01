@@ -7,13 +7,13 @@ import { Database, mode, reviewer } from './database';
 const categories = [{ id: 'iran', title: 'اقتصاد ایران' }, { id: 'world', title: 'اقتصاد جهان' }];
 const categoryIds = categories.map(item => item.id);
 // The first entry is the default. Earlier stored values that are no longer listed fall back to it.
-const looks = ['look-01', 'look-00'];
+const skins = ['skin01', 'skin00'];
 const fields = { id: true, category: true, headline: true, lead: true, alt: true, caption: true, publishedAt: true, imageUrl: true, sources: true } as const;
 // Editorial citation markers such as [1] are not shown to readers.
 const clean = (text: string) => text.replace(/[ \t]*\[[\d۰-۹٠-٩ ,،–-]+\]/g, '').trim();
 
 class PublishBody { @ApiProperty({ enum: categoryIds }) @IsIn(categoryIds) category!: string; }
-class LookBody { @ApiProperty({ enum: looks }) @IsIn(looks) look!: string; }
+class SkinBody { @ApiProperty({ enum: skins }) @IsIn(skins) skin!: string; }
 
 @ApiTags('Site')
 @Controller('site')
@@ -22,12 +22,12 @@ export class SiteController {
 
   @Get() async site() {
     const setting = await this.db.siteSetting.findUnique({ where: { id: 'site' } });
-    return { look: setting && looks.includes(setting.look) ? setting.look : looks[0], looks, categories };
+    return { skin: setting && skins.includes(setting.skin) ? setting.skin : skins[0], skins, categories };
   }
 
-  @Put('look') async look(@Body() { look }: LookBody) {
-    await this.db.siteSetting.upsert({ where: { id: 'site' }, create: { id: 'site', look }, update: { look } });
-    return { look };
+  @Put('skin') async skin(@Body() { skin }: SkinBody) {
+    await this.db.siteSetting.upsert({ where: { id: 'site' }, create: { id: 'site', skin }, update: { skin } });
+    return { skin };
   }
 
   @Get('articles') async articles(@Query('category') category?: string) {
