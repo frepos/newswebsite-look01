@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { PrismaClient } from '@prisma/client';
 
 const prefix = '/api/v1/news';
 const demoReport = 'demo-report-1';
@@ -117,9 +118,9 @@ test('watches alert once and drafts work with a configured compatible endpoint',
   expect(pageErrors).toEqual([]);
 });
 
-test('lead image generation, preview, persistence, failure, fallback and deletion', async ({ page, request }) => {
+test('lead image generation, preview, persistence, publishing, failure and deletion', async ({ page, request }) => {
   const previous = await (await request.get(prefix + '/preferences')).json();
-  await request.patch(prefix + '/preferences', { data: { imageModel: 'flare', imageRatio: 'wide', autoReference: true } });
+  await request.patch(prefix + '/preferences', { data: { imageModel: 'flare', imageQuality: 'high', imageRatio: 'wide', autoReference: true } });
   try {
     await page.goto('/adminpanel/news?report=' + demoReport);
     await page.getByRole('button', { name: 'ایجاد خبر از این مطلب' }).click();
@@ -137,7 +138,7 @@ test('lead image generation, preview, persistence, failure, fallback and deletio
     const first = await status();
     expect(first.provenance.method).toBe('reference');
     expect(first.provenance.reference.origin).toBe('selected');
-    expect(first.model).toBe('flare');
+    expect(first).toMatchObject({ model: 'gpt-image-1-mini', provenance: { quality: 'medium' } });
     expect(first.prompt).toContain('editorial still life');
     await expect(title).toHaveValue('تیتر تازه برای پیش‌نمایش');
     await page.getByLabel('زیرنویس تصویر').fill('نمایی از بازار');
@@ -155,15 +156,39 @@ test('lead image generation, preview, persistence, failure, fallback and deletio
     await page.reload();
     await expect(page.getByLabel('زیرنویس تصویر')).toHaveValue('نمایی از بازار');
     await expect(picture).toHaveAttribute('alt', 'بازار ارز');
+    const draftId = new URL(page.url()).searchParams.get('draft');
+    const publication = '/api/v1/site/publication/' + draftId;
+    try {
+      const published = await request.put(publication, { data: { category: 'iran' } });
+      expect(published.ok()).toBeTruthy();
+      const { items } = await (await request.get('/api/v1/site/feed')).json();
+      const story = items.find((row: { headline: string }) => row.headline === 'تیتر تازه برای پیش‌نمایش');
+      expect(story?.hasImage).toBe(true);
+      const publicImage = await request.get('/api/v1/site/articles/' + story.id + '/image');
+      expect(publicImage.headers()['content-type']).toContain('image/png');
+      expect(await publicImage.body()).toEqual(await (await request.get(path + '/' + first.revision)).body());
+    } finally {
+      await request.delete(publication);
+    }
+    const db = new PrismaClient();
+    try {
+      await db.draftImage.update({ where: { draftId: draftId! }, data: { model: 'sunburst' } });
+      expect((await status()).model).toBe('sunburst');
+      await expect(picture).toHaveJSProperty('naturalWidth', 1);
+    } finally {
+      await db.$disconnect();
+    }
+    await page.reload();
+    await expect(picture).toHaveJSProperty('naturalWidth', 1);
     await page.getByRole('button', { name: 'تولید دوباره' }).click();
     await page.getByLabel('شرح تصویر به انگلیسی').fill('fail');
     await page.getByRole('button', { name: 'شروع تولید' }).click();
     await expect(page.getByRole('alert')).toContainText('تولید تصویر ممکن نشد');
     await expect(picture).toHaveAttribute('src', path + '/' + first.revision);
     await page.getByRole('button', { name: 'تلاش دوباره' }).click();
-    await page.getByLabel('شرح تصویر به انگلیسی').fill('fallback');
+    await page.getByLabel('شرح تصویر به انگلیسی').fill('replace image');
     await page.getByRole('button', { name: 'شروع تولید' }).click();
-    await expect.poll(async () => (await status()).model).toBe('sunburst');
+    await expect.poll(async () => (await status()).status).toBe('ready');
     await expect(picture).not.toHaveAttribute('src', path + '/' + first.revision);
     await page.getByRole('button', { name: 'حذف تصویر' }).click();
     await preview.getByRole('button', { name: 'حذف', exact: true }).click();
@@ -175,14 +200,13 @@ test('lead image generation, preview, persistence, failure, fallback and deletio
     await new Promise(resolve => setTimeout(resolve, 1900));
     expect((await status()).status).toBe('empty');
     await page.goto('/adminpanel/settings');
-    await page.getByLabel('مدل تصویر').selectOption('sunburst');
     await page.getByLabel('نسبت نمایش').selectOption('square');
     await expect.poll(async () => (await (await request.get(prefix + '/preferences')).json()).imageRatio).toBe('square');
     await page.reload();
-    await expect(page.getByLabel('مدل تصویر')).toHaveValue('sunburst');
+    await expect(page.getByText('gpt-image-1-mini', { exact: true })).toBeVisible();
     await expect(page.getByLabel('نسبت نمایش')).toHaveValue('square');
   } finally {
-    await request.patch(prefix + '/preferences', { data: { imageModel: previous.imageModel, imageRatio: previous.imageRatio, autoReference: previous.autoReference } });
+    await request.patch(prefix + '/preferences', { data: { imageModel: previous.imageModel, imageQuality: previous.imageQuality, imageRatio: previous.imageRatio, autoReference: previous.autoReference } });
   }
 });
 
@@ -309,23 +333,26 @@ test('headline-only sources need text, pasted copy enables retelling, and mode s
   }
 });
 
-test('manual photo selection, model override and provider text fallback', async ({ page, request }) => {
+test('manual photo selection and provider text fallback', async ({ page, request }) => {
   await page.goto('/adminpanel/news?report=' + demoReport);
   await page.getByRole('button', { name: 'ایجاد خبر از این مطلب' }).click();
   await page.getByLabel('تولید تصویر اصلی', { exact: true }).check();
-  await page.getByLabel('مدل تصویر').selectOption('sunburst');
   const file = page.getByLabel('انتخاب فایل عکس مرجع');
   await file.setInputFiles({ name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('bad file') });
   await expect(page.locator('.photo-controls .error-text')).toBeVisible();
   await file.setInputFiles('apps/web/public/demo-tehran.jpg');
-  await expect(page.locator('.photo-sample')).toContainText('بارگذاری دستی');
+  await expect(page.locator('.photo-sample')).toContainText('عکس شما');
   await page.getByRole('button', { name: 'تولید با هوش مصنوعی' }).click();
   await expect(page.locator('.image-panel img')).toBeVisible();
   const path = prefix + '/drafts/' + new URL(page.url()).searchParams.get('draft') + '/image';
   const status = async () => (await request.get(path)).json();
-  expect(await status()).toMatchObject({ model: 'sunburst', provenance: { method: 'reference', reference: { origin: 'upload' } } });
+  expect(await status()).toMatchObject({ model: 'gpt-image-1-mini', provenance: { method: 'reference', reference: { origin: 'upload' } } });
   const references = await (await request.get(prefix + '/photo-references?ids=' + demoReport)).json();
   await request.post(path, { data: { prompt: 'reject-reference', referenceId: references[0].id, imageModel: 'flare' } });
   await expect.poll(async () => (await status()).provenance.method).toBe('fallback');
-  expect((await status()).model).toBe('flare');
+  const replacement = await status();
+  expect(replacement.model).toBe('gpt-image-1-mini');
+  expect((await request.post(path, { data: { prompt: 'reject-model', referenceId: references[0].id } })).ok()).toBeTruthy();
+  await expect.poll(async () => (await status()).status).toBe('failed');
+  expect((await status()).revision).toBe(replacement.revision);
 });

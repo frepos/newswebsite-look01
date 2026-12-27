@@ -29,7 +29,7 @@ export interface AiActivity {
   requestedModel: string;
   reportedModel: string | null;
   imageModel: string | null;
-  protocol: 'responses' | 'chat';
+  protocol: 'responses' | 'chat' | 'images';
   inputTokens: number | null;
   outputTokens: number | null;
   totalTokens: number | null;

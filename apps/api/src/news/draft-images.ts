@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ConflictException, HttpException, Injectable, Logger, NotFoundException, StreamableFile } from '@nestjs/common';
-import type { DraftText, LeadImage, ImageOptions, ImageProvenance } from '../../../../packages/shared/src';
+import { leadImageModel, leadImageQuality, type DraftText, type LeadImage, type ImageOptions, type ImageProvenance } from '../../../../packages/shared/src';
 import { PhotoReferences } from './photo-references';
 import { AIProvider } from './ai-provider';
 import { aiOperation } from './ai-usage';
@@ -37,7 +37,7 @@ export class DraftImages {
     return {
       provenance: data.provenance as unknown as ImageProvenance | null,
       revision: data.revision, caption: data.caption, alt: data.alt, prompt: data.prompt, error,
-      model: model === 'flare' || model === 'sunburst' ? model : null,
+      model: model === leadImageModel || model === 'flare' || model === 'sunburst' ? model : null,
       status: error ? 'failed' : jobId ? 'pending' : 'ready',
     };
   }
@@ -76,9 +76,8 @@ export class DraftImages {
     // Every write checks the job ID so a removed or superseded image cannot reappear.
     const run = async () => {
       const preferences = await this.news.preferences();
-      const model = options.imageModel ?? (preferences.imageModel === 'flare' ? 'flare' : 'sunburst');
       const style = preferences.imageStyle === 'conceptual' || preferences.imageStyle === 'editorial' ? preferences.imageStyle : 'photo';
-      const quality = preferences.imageQuality === 'medium' ? 'medium' : 'high';
+      const quality = leadImageQuality;
       const choice = options.referenceId || (preferences.autoReference ? 'auto' : 'none');
       const photo = await this.photos.resolve(ids, choice);
       const prompt = job.prompt || (await this.provider.complete(
@@ -91,7 +90,7 @@ export class DraftImages {
       )).trim().slice(0, 2000);
       const active = await this.db.draftImage.updateMany({ where, data: { prompt } });
       if (!active.count) return;
-      const { usedPhoto, ...rendered } = await this.provider.render(prompt, style, model, quality, operation, photo?.data);
+      const { usedPhoto, ...rendered } = await this.provider.render(prompt, style, operation, photo?.data);
       const provenance = { reference: photo?.reference ?? null, style, quality, prompt,
         method: usedPhoto ? 'reference' : choice === 'none' ? 'text' : 'fallback' };
       const saved = await this.db.draftImage.updateMany({

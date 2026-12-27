@@ -3,7 +3,7 @@ import { AlertCircle, Check, ChevronDown, FileText, LoaderCircle, X } from 'luci
 import type { ButtonHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Preferences } from '@newsroom/shared';
+import { leadImageModel, leadImageQuality, type Preferences } from '@newsroom/shared';
 
 const num = new Intl.NumberFormat('fa-IR');
 const day = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', weekday: 'long', day: 'numeric', month: 'long' });
@@ -32,7 +32,7 @@ type WorkspaceState = {
 
 export const useWorkspace = create<WorkspaceState>()(persist(set => ({
   preferences: { density: 'comfortable', feedWidth: 372, navCollapsed: false,
-    imageModel: 'sunburst', imageStyle: 'photo', imageQuality: 'high', autoReference: true, liveImageSearch: true, imageRatio: 'wide' },
+    imageModel: leadImageModel, imageStyle: 'photo', imageQuality: leadImageQuality, autoReference: true, liveImageSearch: true, imageRatio: 'wide' },
   update: value => set(state => ({ preferences: { ...state.preferences, ...value } })),
   setReading: reading => set({ reading }),
   compose: (ids, draft, preview) => set(state => {

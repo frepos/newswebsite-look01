@@ -17,3 +17,11 @@ test('prices input, output and an image once, preserving partial and unknown est
     { pricing: 'unknown', estimatedUsd: null });
   assert.deepEqual(estimateUsage(rates, usage, 'alias', { ...image, completed: false }).pricing, 'partial');
 });
+
+test('uses a configured per-image rate once for a direct Images API render', () => {
+  const directRates = readRates('{"mini":{"inputPerMillion":1,"outputPerMillion":4,"perImage":{"medium":0.02}}}');
+  const result = estimateUsage(directRates, { inputTokens: 12, outputTokens: 34 }, 'mini',
+    { model: 'mini', quality: 'medium', completed: true }, true);
+  assert.equal(result.pricing, 'estimated');
+  assert.equal(result.estimatedUsd?.toString(), '0.02');
+});

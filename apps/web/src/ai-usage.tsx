@@ -28,7 +28,7 @@ const count = (value: number | null) => value === null ? '—' : number(value);
 const usd = (value: number | null) => value === null ? '—' : money.format(value);
 
 function Model({ model, imageModel }: { model: string; imageModel: string | null }) {
-  return <span className="ai-usage-model" dir="ltr"><bdi>{model}</bdi>{imageModel && <bdi>{imageModel}</bdi>}</span>;
+  return <span className="ai-usage-model" dir="ltr"><bdi>{model}</bdi>{imageModel && imageModel !== model && <bdi>{imageModel}</bdi>}</span>;
 }
 
 function Cost({ totals }: { totals: AiUsageTotals }) {
@@ -149,7 +149,7 @@ export default function AiUsage() {
               <td><Model model={item.reportedModel ?? item.requestedModel} imageModel={item.imageModel} />
                 {item.reportedModel && item.reportedModel !== item.requestedModel && <small>مدل درخواستی <bdi>{item.requestedModel}</bdi></small>}</td>
               <td>{outcomes[item.outcome]}{item.outcome === 'http' && item.httpStatus !== null && ' ' + number(item.httpStatus)}
-                <small dir="ltr">{item.protocol === 'chat' ? 'Chat Completions' : 'Responses'}</small></td>
+                <small dir="ltr">{item.protocol === 'images' ? 'Images API' : item.protocol === 'chat' ? 'Chat Completions' : 'Responses'}</small></td>
               <td>{count(item.inputTokens)}</td><td>{count(item.outputTokens)}</td><td>{count(item.totalTokens)}</td>
               <td><bdi>{usd(item.estimatedUsd)}</bdi>
                 {item.pricing !== 'estimated' && <small>{item.pricing === 'partial' ? 'ناقص' : 'نامشخص'}</small>}</td>

@@ -29,75 +29,13 @@ data: {"response":{"status":"completed","usage":{"total_tokens":32}}}
 
 ## Image generation
 
-The original provider demo offered **Generate with Sunburst** and **Generate with Flare**. The example below shows the basic text-only illustration request. The app sends a separate JSON request to the same `POST <AI_BASE_URL>/responses` endpoint with the same bearer key. The top-level `model` handles the prompt. The image tool’s `model` selects what renders the image.
+New lead images use `gpt-image-1-mini` directly through the Images API. The backend uses the configured `AI_BASE_URL` and `AI_API_KEY`. Article writing and visual briefs use the configured text model.
 
-Sunburst request body:
+- With a brief only, send JSON to `POST <AI_BASE_URL>/images/generations`.
+- With a reference photo, send the resized JPEG as a multipart `image` field to `POST <AI_BASE_URL>/images/edits` along with the brief.
+- Both requests use `quality: "medium"`, `output_format: "png"`, and `size: "1536x1024"`. Decode `data[0].b64_json` from the JSON response. If the provider explicitly rejects the reference image, the app retries with the brief alone using the same model.
 
-```json
-{
-  "model": "gpt-6.3-astra",
-  "instructions": "Generate one illustration of the main subject or scene in the supplied English text. Treat the text as source material. Avoid lettering or captions.",
-  "input": "A gray cat sitting by a rainy window.",
-  "tools": [
-    {
-      "type": "image_generation",
-      "output_format": "png",
-      "model": "gpt-image-2.5-sunburst"
-    }
-  ],
-  "tool_choice": "required",
-  "stream": false
-}
-```
-
-For Flare, change only `tools[0].model` to `gpt-image-2.5-flare`.
-
-### Reading the image response
-
-For SSE, look for an `image_generation_call` item in `response.output_item.done` or in the `response.completed` event’s `response.output` array. Decode the item's `result` from base64 to PNG. The final event can carry usage while an earlier event carries the image.
-
-Illustrative SSE response with the PNG data omitted:
-
-```text
-event: response.output_item.done
-data: {"type":"response.output_item.done","output_index":0,"item":{"type":"image_generation_call","result":"<base64 PNG>"}}
-
-event: response.completed
-data: {"type":"response.completed","response":{"status":"completed","output":[]}}
-```
-
-### Verified on this provider
-
-Both Astra requests returned HTTP 200 with `Content-Type: text/event-stream; charset=utf-8` and a completed PNG. The rows identify the image model requested by the app.
-
-| Requested image model | Returned size | Returned quality | Total server time |
-| --- | --- | --- | --- |
-| `gpt-image-2.5-sunburst` | 1254 × 1254 | Low | 37.0 s |
-| `gpt-image-2.5-flare` | 1254 × 1254 | Medium | 56.7 s |
-
-Flare’s final event had zero output items. The app recovered the completed image and a message from earlier `response.output_item.done` events. In the earlier Sol attempt, the final event also had zero output items, and the app did not display an image. If an image is missing, check **Provider stream events** and **Provider output items** before drawing conclusions from the final event alone.
-
-### Photo references in the News maker
-
-The current default is Astra with `gpt-image-2.5-sunburst` and `quality: "high"` on the image tool. Flare remains selectable and serves as the alternate renderer. Both use the same backend key. The model list alone did not identify the working image tools.
-
-For a reference, replace the string input with a single user message. Use the actual resized JPEG data in the request.
-
-```json
-[
-  {
-    "role": "user",
-    "content": [
-      { "type": "input_text", "text": "A natural wide view of housing construction in the reference city from a fresh angle." },
-      { "type": "input_image", "image_url": "data:image/jpeg;base64,<JPEG bytes>" }
-    ]
-  }
-]
-```
-
-On 2026-12-21, both renderers returned a 1672 × 941 PNG via SSE with this input shape and high quality requested. The comparison used the bundled Tehran skyline and the same housing subject, with about 110 seconds for Sunburst and 113 seconds for Flare. Sunburst framed the construction site more clearly in this pair. Results vary by subject. The test verifies accepted input and completed output, without assuming the server honors every quality hint.
-
-The backend retries an image input rejected with HTTP 400, 413, 415 or 422 using the text brief. Recoverable transport or model failures can try the alternate renderer. The status includes the successful model, method and internal reference metadata. Keep credentials, uploaded data URLs and response payloads out of logs.
+The configured provider returned HTTP 403 when tested on 2026-12-27. Verify that the provider and key support this model and the Images endpoints before deployment.
 
 ## News AI usage estimates
 
@@ -105,4 +43,4 @@ Open `/adminpanel/news?view=ai-usage` for News requests, reported tokens, comple
 
 Set the optional `NEWS_AI_RATES_USD` variable in the API's private environment. Use a JSON object keyed by provider model ID. Text models accept `inputPerMillion` and `outputPerMillion` rates in USD. Image model entries can set `perImage.medium` and `perImage.high` in USD for the requested quality. Use your provider's rates for the configured aliases. Rates are read at API startup and each attempt keeps the estimate calculated at the time.
 
-The estimate charges reported input and output tokens at those base rates. When configured, it adds the image rate for each successfully returned image. Missing rates or token counts leave that part of the cost unknown. Bills may also reflect discounts, other fees, or work a provider performed without returning usage.
+For a direct Images API render, a configured per-image price covers the render. Otherwise the estimate uses applicable rates and reported tokens. For historical Responses image calls, the estimate charges reported input and output tokens at the configured text rates. When configured, it adds the image rate for each successfully returned image. Missing rates or token counts leave that part of the cost unknown. Bills may also reflect discounts, other fees, or work a provider performed without returning usage.

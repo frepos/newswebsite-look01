@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
-import type { ImagePreferences, PhotoReference } from '@newsroom/shared';
+import { leadImageModel, type PhotoReference } from '@newsroom/shared';
 import { api, useNewsMutation } from './api';
 import { Button, Select, useWorkspace } from './core';
 
@@ -9,7 +9,6 @@ const origins = { selected: 'منبع انتخابی', related: 'گزارش مر
 
 export function usePhotoOptions(ids: string[], enabled: boolean) {
   const preferences = useWorkspace(s => s.preferences);
-  const [model, setModel] = useState<ImagePreferences['imageModel']>();
   const [choice, setChoice] = useState<{ key: string; value: string }>();
   const key = ids.join(',');
   const selection = choice?.key === key ? choice.value : preferences.autoReference ? 'auto' : 'none';
@@ -23,18 +22,16 @@ export function usePhotoOptions(ids: string[], enabled: boolean) {
   const photos = [...(upload.data ? [upload.data] : []), ...(results.data ?? [])];
   const selected = photos.find(p => p.id === selection);
   const current = selection === 'none' ? undefined : selected ?? results.data?.[0];
-  const options = { imageModel: model ?? preferences.imageModel, referenceId: current?.id ?? (selection === 'none' ? 'none' : 'auto') };
-  return { choose, selection, options, current, results, setModel, photos, upload };
+  const options = { imageModel: leadImageModel, referenceId: current?.id ?? (selection === 'none' ? 'none' : 'auto') };
+  return { choose, selection, options, current, results, photos, upload };
 }
 
 export function PhotoControls({ state }: { state: ReturnType<typeof usePhotoOptions> }) {
-  const { choose, selection, options, current, results, setModel, photos, upload } = state;
+  const { choose, selection, current, results, photos, upload } = state;
   const file = useRef<HTMLInputElement>(null);
   const [sizeError, setSizeError] = useState(false);
   return <div className="photo-controls">
-    <label>مدل تصویر<Select value={options.imageModel} onChange={e => setModel(e.target.value as ImagePreferences['imageModel'])}>
-      <option value="sunburst">Astra + Sunburst</option><option value="flare">Astra + Flare</option>
-    </Select></label>
+    <p className="muted"><bdi>{leadImageModel}</bdi> · کیفیت متوسط</p>
     <label>عکس مرجع<Select value={selection === 'none' || selection === 'auto' ? selection : current?.id ?? 'auto'}
       onChange={e => choose(e.target.value)}>
       <option value="auto">انتخاب خودکار</option>

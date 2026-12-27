@@ -2,43 +2,56 @@ import { createServer } from 'node:http';
 
 createServer(async (request, response) => {
   if (request.url === '/health') { response.end('ok'); return; }
-  if (request.method !== 'POST' || request.url !== '/v1/responses' || request.headers.authorization !== 'Bearer test-token') {
+  if (request.method !== 'POST' || request.headers.authorization !== 'Bearer test-token') {
     response.writeHead(404).end();
     return;
   }
-  let body = '';
-  for await (const chunk of request) body += chunk;
-  const input = JSON.parse(body);
-  if (input.tools && Array.isArray(input.input)) {
-    const [text, photo] = input.input[0].content;
-    if (text.type !== 'input_text' || photo.type !== 'input_image' || !photo.image_url.startsWith('data:image/jpeg;base64,')) {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  const body = Buffer.concat(chunks);
+  const headers = { 'Content-Type': request.headers['content-type'] ?? '' };
+  if (request.url === '/v1/images/generations' || request.url === '/v1/images/edits') {
+    const edit = request.url.endsWith('/edits');
+    const payload = new Response(body, { headers });
+    let input;
+    if (edit) {
+      const form = await payload.formData();
+      const image = form.get('image');
+      if (!image || image.type !== 'image/jpeg' || image.size < 100) {
+        response.writeHead(400).end();
+        return;
+      }
+      input = Object.fromEntries(form);
+    } else {
+      input = await payload.json();
+    }
+    if (input.model !== 'gpt-image-1-mini' || input.quality !== 'medium' ||
+        input.output_format !== 'png' || input.size !== '1536x1024' || typeof input.prompt !== 'string') {
       response.writeHead(400).end();
       return;
     }
-    if (text.text === 'reject-reference') { response.writeHead(415).end(); return; }
-    input.input = text.text;
-  }
-  if (input.stream !== false || typeof input.instructions !== 'string' || typeof input.input !== 'string') {
-    response.writeHead(400).end();
+    if (input.prompt.endsWith('Brief: fail')) { response.writeHead(503).end(); return; }
+    if (edit && input.prompt.endsWith('Brief: reject-reference')) {
+      response.writeHead(400, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ error: { code: 'invalid_image', param: 'image' } }));
+      return;
+    }
+    if (edit && input.prompt.endsWith('Brief: reject-model')) {
+      response.writeHead(400, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ error: { code: 'unsupported_model', param: 'model' } }));
+      return;
+    }
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    await new Promise(resolve => setTimeout(resolve, input.prompt.endsWith('Brief: reject-reference') ? 100 : 1600));
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+      data: [{ b64_json: png }], usage: { input_tokens: 12, output_tokens: 34, total_tokens: 46 },
+    }));
     return;
   }
-  if (input.tools) {
-    const tool = input.tools[0];
-    if (input.model !== 'gpt-6.3-astra' || input.tool_choice !== 'required' || tool.type !== 'image_generation'
-      || !['medium', 'high'].includes(tool.quality) || tool.output_format !== 'png' || !['gpt-image-2.5-flare', 'gpt-image-2.5-sunburst'].includes(tool.model)) {
-      response.writeHead(400).end();
-      return;
-    }
-    if (input.input === 'fail' || (input.input === 'fallback' && tool.model.endsWith('flare'))) {
-      response.writeHead(503).end();
-      return;
-    }
-    const item = { type: 'image_generation_call', result: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' };
-    await new Promise(resolve => setTimeout(resolve, input.input === 'fallback' ? 100 : 1600));
-    response.writeHead(200, { 'Content-Type': 'text/event-stream' }).end(
-      'event: response.output_item.done\ndata: ' + JSON.stringify({ item }) +
-      '\n\nevent: response.completed\ndata: {"response":{"status":"completed","output":[]}}\n\n',
-    );
+  if (request.url !== '/v1/responses') { response.writeHead(404).end(); return; }
+  const input = JSON.parse(body.toString());
+  if (input.tools || input.stream !== false || typeof input.instructions !== 'string' || typeof input.input !== 'string') {
+    response.writeHead(400).end();
     return;
   }
   const source = JSON.parse(input.input);

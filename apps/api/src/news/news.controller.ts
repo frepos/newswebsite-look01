@@ -5,7 +5,7 @@ import { ApiBody, ApiConsumes, ApiOkResponse, ApiProduces, ApiProperty, ApiPrope
 import { DraftImages } from './draft-images';
 import { Type } from 'class-transformer';
 import { ValidateNested, ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
-import type { FeedFilters, ImageOptions, SourceKind, WritingMode } from '../../../../packages/shared/src';
+import { leadImageModels, type FeedFilters, type ImageOptions, type SourceKind, type WritingMode } from '../../../../packages/shared/src';
 import { NewsAI } from './ai';
 import { Collection } from './collection';
 import { Database, mode, reviewer } from './database';
@@ -34,10 +34,10 @@ class StateBody {
 }
 class EnabledBody { @ApiProperty() @IsBoolean() enabled!: boolean; }
 class PreferencesBody {
-  @ApiPropertyOptional({ enum: ['medium', 'high'] }) @IsOptional() @IsIn(['medium', 'high']) imageQuality?: string;
+  @ApiPropertyOptional({ enum: ['medium', 'high'], deprecated: true }) @IsOptional() @IsIn(['medium', 'high']) imageQuality?: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() autoReference?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() liveImageSearch?: boolean;
-  @ApiPropertyOptional({ enum: ['flare', 'sunburst'] }) @IsOptional() @IsIn(['flare', 'sunburst']) imageModel?: string;
+  @ApiPropertyOptional({ enum: leadImageModels, deprecated: true }) @IsOptional() @IsIn(leadImageModels) imageModel?: string;
   @ApiPropertyOptional({ enum: ['photo', 'editorial', 'conceptual'] }) @IsOptional() @IsIn(['photo', 'editorial', 'conceptual']) imageStyle?: string;
   @ApiPropertyOptional({ enum: ['wide', 'square'] }) @IsOptional() @IsIn(['wide', 'square']) imageRatio?: string;
   @ApiPropertyOptional({ enum: ['comfortable', 'compact'] }) @IsOptional() @IsIn(['comfortable', 'compact']) density?: string;
@@ -76,7 +76,7 @@ class TrendsQuery {
 }
 const writingModes = ['standard', 'quick', 'detailed', 'attributed'] as const;
 class ImageChoice implements ImageOptions {
-  @ApiPropertyOptional({ enum: ['flare', 'sunburst'] }) @IsOptional() @IsIn(['flare', 'sunburst']) imageModel?: ImageOptions['imageModel'];
+  @ApiPropertyOptional({ enum: leadImageModels, deprecated: true }) @IsOptional() @IsIn(leadImageModels) imageModel?: ImageOptions['imageModel'];
   @ApiPropertyOptional({ description: 'auto, none or a temporary reference ID' }) @IsOptional() @IsString() @MaxLength(64) referenceId?: string;
 }
 class Excerpt {

@@ -85,6 +85,9 @@ export interface PhotoReference {
   imageUrl: string | null;
   thumbnail: string;
 }
+export const leadImageModel = 'gpt-image-1-mini';
+export const leadImageQuality = 'medium';
+export const leadImageModels = [leadImageModel, 'flare', 'sunburst'] as const;
 export interface ImageOptions {
   imageModel?: ImagePreferences['imageModel'];
   referenceId?: string; // auto, none or a temporary server-issued ID
@@ -97,7 +100,7 @@ export interface ImageProvenance {
   prompt: string;
 }
 export interface ImagePreferences {
-  imageModel: 'flare' | 'sunburst';
+  imageModel: (typeof leadImageModels)[number];
   imageQuality: 'medium' | 'high';
   autoReference: boolean;
   liveImageSearch: boolean;

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import type { AiOutcome, AiTarget, AiTask, AiWorkKind } from '../../../../packages/shared/src';
 import { Database, mode } from './database';
-import { AIResponseError, type AIProtocol, type ProviderUsage } from './ai-response';
+import { AIResponseError, type ProviderUsage } from './ai-response';
 import { estimateUsage, readRates } from './ai-usage-pricing';
 
 export interface AiOperation {
@@ -16,7 +16,7 @@ export const aiOperation = (task: AiTask, target?: AiTarget): AiOperation =>
 
 interface Attempt {
   operation: AiOperation;
-  protocol: AIProtocol;
+  protocol: 'responses' | 'chat' | 'images';
   model: string;
   image?: { model: string; quality: string };
 }
@@ -74,7 +74,7 @@ export class NewsAiUsage {
     } finally {
       if (id) {
         try {
-          const price = estimateUsage(this.rates, usage, model, image && { ...image, completed: outcome === 'ok' });
+          const price = estimateUsage(this.rates, usage, model, image && { ...image, completed: outcome === 'ok' }, protocol === 'images');
           await this.db.newsAiAttempt.update({ where: { id }, data: { ...usage, ...price, outcome, httpStatus } });
         } catch {
           this.log.warn('Could not finalize a News AI attempt.');

@@ -57,7 +57,8 @@ export class NewsService {
 
   async preferences() {
     const user = await this.db.user.findUniqueOrThrow({ where: { id: reviewer } });
-    return { ...defaultPreferences, keywords: defaultKeywords, ...user.preferences as Prisma.JsonObject };
+    return { ...defaultPreferences, keywords: defaultKeywords, ...user.preferences as Prisma.JsonObject,
+      imageModel: defaultPreferences.imageModel, imageQuality: defaultPreferences.imageQuality };
   }
 
   async updatePreferences(update: Record<string, string | number | boolean | string[]>) {

@@ -17,7 +17,7 @@ function amount(value: unknown) {
 }
 
 export function estimateUsage(rates: Rates, usage: ProviderUsage, requestedModel: string,
-  image: { model: string; quality: string; completed: boolean } | undefined) {
+  image: { model: string; quality: string; completed: boolean } | undefined, directImage = false) {
   const ratesForText = rates.get(usage.reportedModel ?? '') ?? rates.get(requestedModel);
   const costOfTokens = (quantity: number | undefined, rate: unknown) =>
     quantity === undefined ? undefined : amount(rate)?.times(quantity).div(1_000_000);
@@ -26,8 +26,9 @@ export function estimateUsage(rates: Rates, usage: ProviderUsage, requestedModel
   const rendererRates = image && rates.get(image.model);
   const imageRates = rendererRates?.perImage as Record<string, unknown> | undefined;
   const imageCost = image?.completed ? amount(imageRates?.[image.quality]) : undefined;
+  if (directImage && imageCost !== undefined) return { pricing: 'estimated' as const, estimatedUsd: imageCost };
   const known = [input, output, imageCost].filter(value => value !== undefined);
   const pricing: AiPricing = known.length === 0 ? 'unknown'
-    : input !== undefined && output !== undefined && (!image || imageCost !== undefined) ? 'estimated' : 'partial';
+    : input !== undefined && output !== undefined && (!image || directImage || imageCost !== undefined) ? 'estimated' : 'partial';
   return { pricing, estimatedUsd: known.length ? Prisma.Decimal.sum(...known) : null };
 }

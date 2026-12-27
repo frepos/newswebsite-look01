@@ -1,12 +1,12 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-import type { NewsMode } from '../../../../packages/shared/src';
+import { leadImageModel, leadImageQuality, type NewsMode } from '../../../../packages/shared/src';
 import { defaultKeywords, endpoints, sources } from './catalog';
 
 export const reviewer = 'reviewer';
 export const defaultPreferences = {
   density: 'comfortable', feedWidth: 372, navCollapsed: false,
-  imageModel: 'sunburst', imageStyle: 'photo', imageQuality: 'high', autoReference: true, liveImageSearch: true, imageRatio: 'wide',
+  imageModel: leadImageModel, imageStyle: 'photo', imageQuality: leadImageQuality, autoReference: true, liveImageSearch: true, imageRatio: 'wide',
 };
 export const mode: NewsMode = process.env.NEWS_MODE === 'demo' ? 'demo' : 'live';
 

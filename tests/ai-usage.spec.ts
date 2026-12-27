@@ -32,15 +32,18 @@ test('reports fixture usage, image retries, finished work and isolates demo acti
     expect(created.ok()).toBeTruthy();
     const { id } = await created.json();
     const imagePath = '/api/v1/news/drafts/' + id + '/image';
-    expect((await request.post(imagePath, { data: { prompt: 'fallback', imageModel: 'flare', referenceId: 'none' } })).ok()).toBeTruthy();
+    const refs = await (await request.get('/api/v1/news/photo-references?ids=demo-report-1')).json();
+    expect((await request.post(imagePath, {
+      data: { prompt: 'reject-reference', imageModel: 'flare', referenceId: refs[0].id },
+    })).ok()).toBeTruthy();
     const attempts = async () => (await usage()).activity.filter(row => row.target?.id === id);
     await expect.poll(async () => (await attempts()).filter(row => row.work === 'image').length).toBe(2);
     expect(await attempts()).toEqual(expect.arrayContaining([
       expect.objectContaining({ task: 'draft', totalTokens: 156, inputTokens: 120, outputTokens: 36,
         estimatedUsd: 0.000264, pricing: 'estimated', work: 'draft' }),
-      expect.objectContaining({ task: 'image-render', outcome: 'http', httpStatus: 503,
-        imageModel: 'gpt-image-2.5-flare', totalTokens: null, pricing: 'unknown' }),
-      expect.objectContaining({ task: 'image-render', outcome: 'ok', imageModel: 'gpt-image-2.5-sunburst', totalTokens: null }),
+      expect.objectContaining({ task: 'image-render', protocol: 'images', outcome: 'http', httpStatus: 400,
+        imageModel: 'gpt-image-1-mini', totalTokens: null, pricing: 'unknown' }),
+      expect.objectContaining({ task: 'image-render', protocol: 'images', outcome: 'ok', imageModel: 'gpt-image-1-mini', totalTokens: 46 }),
     ]));
     const report = await usage();
     expect(report.models.map(row => row.model)).not.toEqual(expect.arrayContaining(['live-only']));

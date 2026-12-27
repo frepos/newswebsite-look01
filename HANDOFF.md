@@ -15,6 +15,8 @@ Last reviewed 2026-12-27. See [AGENTS.md](AGENTS.md) for the repository workflow
 
 - News AI usage at `/adminpanel/news?view=ai-usage` tracks provider attempts and completed work. The additive migration passed on a seeded demo schema. Set provider-specific `NEWS_AI_RATES_USD` on the server for estimates. See [the provider guide](ai-llm-howto.md#news-ai-usage-estimates). The live schema has not been migrated for this feature. The full working tree passed typecheck and build. The feature-only checkout passed the browser suite and still has the baseline `ipaddr.js` type error in `public-media.ts`.
 
+- `v0-2.2.0-mini-lead-images` uses the direct Images API with GPT Image 1 Mini at medium quality. Fixture tests cover generation, reference photos, usage, and manual publication. The configured provider returned HTTP 403 on the live smoke test. The running app stayed on its previous release. Verify Images API access before rolling out this change.
+
 ## Open gaps and next review
 
 | ID | Gap and impact | Status | Evidence or next action |

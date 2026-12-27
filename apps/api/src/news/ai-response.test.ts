@@ -5,18 +5,17 @@ import { AIResponseError, readAIImage, readAIText, type ProviderUsage } from './
 const headers = { 'Content-Type': 'text/event-stream; charset=utf-8' };
 const sse = (events: string[]) => new Response(events.join('\r\n\r\n') + '\r\n\r\n', { headers });
 const event = (name: string, data: unknown) => 'event: ' + name + '\r\ndata: ' + JSON.stringify(data);
-const image = { type: 'image_generation_call', result: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' };
+const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
-test('image results survive empty Flare completions and support final-only SSE and JSON', async () => {
-  const first = event('response.output_item.done', { item: image });
-  const last = (output: unknown[]) => event('response.completed', { response: { status: 'completed', output } });
-  for (const response of [sse([first, last([])]), sse([last([image])]), Response.json({ output: [image] })]) {
-    assert.equal((await readAIImage(response)).toString('base64'), image.result);
-  }
-  await assert.rejects(readAIImage(sse([first])), { issue: 'incomplete' });
-  await assert.rejects(readAIImage(sse([first, event('response.failed', {})])), { issue: 'provider-error' });
-  await assert.rejects(readAIImage(sse([last([])])), { issue: 'empty' });
-  await assert.rejects(readAIImage(Response.json({ output: [{ ...image, result: 'invalid' }] })), { issue: 'invalid' });
+test('reads Images API PNGs and reports token usage', async () => {
+  let usage: ProviderUsage | undefined;
+  const response = Response.json({
+    data: [{ b64_json: png }], usage: { input_tokens: 12, output_tokens: 34, total_tokens: 46 },
+  });
+  assert.equal((await readAIImage(response, observed => { usage = observed; })).toString('base64'), png);
+  assert.deepEqual(usage, { inputTokens: 12, outputTokens: 34, totalTokens: 46 });
+  await assert.rejects(readAIImage(Response.json({ data: [] })), { issue: 'empty' });
+  await assert.rejects(readAIImage(Response.json({ data: [{ b64_json: 'invalid' }] })), { issue: 'invalid' });
 });
 const finalOutput = {
   status: 'completed',
@@ -93,10 +92,10 @@ test('collects Responses JSON totals and Chat SSE usage-only chunks without chan
   assert.deepEqual(observed.pop(), { inputTokens: 7, outputTokens: 3, totalTokens: 10 });
 });
 
-test('observes usage reported in a failed image completion', async () => {
+test('observes usage reported in a failed image response', async () => {
   let usage: ProviderUsage | undefined;
-  await assert.rejects(readAIImage(sse([
-    event('response.incomplete', { response: { model: 'text-fixture', usage: { input_tokens: 0, output_tokens: -1 } } }),
-  ]), observed => { usage = observed; }), { issue: 'incomplete' });
-  assert.deepEqual(usage, { reportedModel: 'text-fixture', inputTokens: 0 });
+  await assert.rejects(readAIImage(Response.json({
+    error: { code: 'invalid_request' }, usage: { input_tokens: 0, output_tokens: -1 },
+  }), observed => { usage = observed; }), { issue: 'provider-error' });
+  assert.deepEqual(usage, { inputTokens: 0 });
 });

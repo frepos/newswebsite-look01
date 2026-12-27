@@ -120,9 +120,7 @@ function requireText(value: unknown): string {
 
 type ProviderResponse = { headers: { get(name: string): string | null }; body: AIStream | null; json(): Promise<unknown> };
 
-function pngResult(value: unknown): Buffer<ArrayBuffer> | undefined {
-  const { type, result } = record(value);
-  if (type !== 'image_generation_call' || typeof result !== 'string' || !result) return;
+function pngResult(result: string): Buffer<ArrayBuffer> {
   if (result.length > 24 * 1024 * 1024) throw new AIResponseError('invalid');
   const bytes = Buffer.from(result, 'base64');
   if (bytes.length < 45 || bytes.readBigUInt64BE(0) !== 0x89504e470d0a1a0an ||
@@ -131,41 +129,19 @@ function pngResult(value: unknown): Buffer<ArrayBuffer> | undefined {
   return bytes;
 }
 
-function completedImage(value: unknown, earlier?: Buffer<ArrayBuffer>): Buffer<ArrayBuffer> {
-  const { output, error, status } = record(value);
-  if (error || status === 'failed' || status === 'cancelled') throw new AIResponseError('provider-error');
-  if (status && status !== 'completed') throw new AIResponseError('incomplete');
-  if (earlier) return earlier;
-  if (Array.isArray(output)) for (const item of output) {
-    const png = pngResult(item);
-    if (png) return png;
-  }
-  throw new AIResponseError('empty');
-}
-
 export async function readAIImage(response: ProviderResponse, observe?: ObserveUsage): Promise<Buffer<ArrayBuffer>> {
-  if (!response.headers.get('content-type')?.toLowerCase().includes('text/event-stream')) {
-    const data = await response.json();
-    observe?.(providerUsage(data));
-    return completedImage(data);
+  let payload: unknown;
+  try { payload = await response.json(); }
+  catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new AIResponseError('invalid');
   }
-  if (!response.body) throw new AIResponseError('empty');
-  // Flare can deliver the only copy of the PNG before an empty completion.
-  let earlier: Buffer<ArrayBuffer> | undefined;
-  for await (const event of streamEvents(response.body)) {
-    if (!event.data.trim()) continue;
-    if (event.data.trim() === '[DONE]') break;
-    const data = parseEvent(event.data);
-    const name = data.type ?? event.name;
-    if (name === 'response.completed' || name === 'response.incomplete' || name === 'response.failed') {
-      observe?.(providerUsage(data.response));
-    }
-    if (name === 'response.failed' || name === 'error' || data.error) throw new AIResponseError('provider-error');
-    if (name === 'response.incomplete') throw new AIResponseError('incomplete');
-    if (name === 'response.output_item.done') earlier ??= pngResult(data.item);
-    if (name === 'response.completed') return completedImage(data.response, earlier);
-  }
-  throw new AIResponseError('incomplete');
+  observe?.(providerUsage(payload));
+  const { data, error } = record(payload);
+  if (error) throw new AIResponseError('provider-error');
+  const { b64_json: encoded } = record(Array.isArray(data) ? data[0] : undefined);
+  if (typeof encoded !== 'string' || !encoded) throw new AIResponseError('empty');
+  return pngResult(encoded);
 }
 
 export async function readAIText(
