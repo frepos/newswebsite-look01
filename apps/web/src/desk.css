@@ -1,0 +1,18 @@
+.desk { display: grid; gap: 16px; align-content: start; }
+.desk .page-heading { gap: 12px; flex-wrap: wrap; margin-bottom: 0; }
+.desk small, .desk-row p, .desk-meta { color: var(--muted); font-size: 12px; line-height: 1.9; }
+.desk-stats { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.desk-stats section { display: grid; gap: 5px; align-content: start; background: white; padding: 16px; border-radius: 10px; border: 1px solid var(--border); }
+.desk-stats b { color: var(--ink-deep); font-size: 15px; }
+.desk-actions, .desk-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.desk-row { padding: 16px 18px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.desk-row:last-child { border: 0; }
+.desk-meta b, .desk-row a { color: var(--primary-dark); }
+.desk-meta svg { vertical-align: middle; margin-inline-start: 8px; color: #aa6412; }
+.desk-headline { display: block; text-align: start; line-height: 1.9; font-size: 15px; font-weight: 750; margin: 4px 0; }
+.desk-headline:hover, .desk-row a:hover { text-decoration: underline; }
+.desk-row p { margin: 3px 0 10px; white-space: pre-wrap; }
+.desk-evidence { margin-top: 14px; padding: 12px; background: var(--canvas); border-radius: 6px; display: grid; gap: 10px; }
+.desk-history details { padding: 7px 0; }
+.desk-history summary { cursor: pointer; }
+@media (max-width: 900px) { .desk-stats { grid-template-columns: 1fr; } }

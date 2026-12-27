@@ -164,6 +164,19 @@ The provider receives a reference and a brief requesting a fresh composition. If
 
 Use **پیش‌نمایش خبر** to read the current article including unsaved edits and citations. **ذخیره ویرایش** saves text and optional image descriptions. Each draft has one current image in PostgreSQL. Article version history tracks text. A server restart preserves completed images. An interrupted generation can be retried after its nine-minute timeout.
 
+### Editorial desk
+
+Open /adminpanel/news?view=desk to review decisions, sources and revisions or pause automation. The existing maker supports original reporting and manual publishing. Taking over an automated story protects human edits. Withdrawal and deletion suppress automatic republication.
+
+Every five minutes the live desk evaluates Iran and World separately. Normal delays are 10 and 5 minutes respectively. Important trusted headlines can appear as attributed flashes. Fuller coverage needs supporting material. Check sources when reviewing generated copy. Automated checks cannot verify every claim.
+
+| Section | Stories/day | Stories/hour | AI calls/day |
+| --- | --- | --- | --- |
+| Iran | 80 | 8 | 160 |
+| World | 50 | 5 | 100 |
+
+These are ceilings. Configure `DESK_IRAN_DAILY`, `DESK_IRAN_HOURLY`, `DESK_IRAN_CALLS`, `DESK_IRAN_DELAY` (minutes) or their WORLD equivalents. Set `DESK_TIER_A` and `DESK_TIER_B` as comma-separated source IDs. The public feed at /api/v1/site/feed uses cursor pagination.
+
 ### Demo mode
 
 For an offline walkthrough, run `npm run db:demo`, set `NEWS_MODE=demo`, and restart the API. The sample reports and trends are labeled and isolated from live collection. Return to `NEWS_MODE=live` for current reports. Both modes use one local reviewer profile.
@@ -171,6 +184,16 @@ For an offline walkthrough, run `npm run db:demo`, set `NEWS_MODE=demo`, and res
 The demo photograph, [North of Tehran Skyline view](https://commons.wikimedia.org/wiki/File:North_of_Tehran_Skyline_view.jpg), is by Ninara and licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Its display is cropped in the reader.
 
 ## Verify
+
+Use a disposable migrated PostgreSQL database for browser tests. Set `DATABASE_URL` in the test shell before seeding demo data. For the desk integration test, migrate a separate empty local database named `newsroom_desk_test` and set `DESK_TEST_DATABASE_URL` to its connection URL. Run in live mode with fixture requests.
+
+```powershell
+$env:NEWS_MODE = 'live'
+$env:TS_NODE_PROJECT = 'apps/api/tsconfig.json'
+node -r ts-node/register tests/desk.integration.ts
+```
+
+Run the standard checks in the browser test shell.
 
 ```powershell
 npm run typecheck

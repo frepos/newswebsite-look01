@@ -51,7 +51,7 @@ export class AIProvider {
     throw new BadGatewayException('ارائه‌دهنده هوش مصنوعی خطای HTTP ' + status + ' برگرداند.');
   }
 
-  async complete(instructions: string, payload: unknown) {
+  async complete(instructions: string, payload: unknown, beforeRequest?: () => Promise<void>) {
     if (!this.configured) throw new ServiceUnavailableException('ارائه‌دهنده هوش مصنوعی هنوز پیکربندی نشده است');
     if (!['auto', 'responses', 'chat'].includes(this.style)) {
       throw new ServiceUnavailableException('مقدار AI_API_STYLE باید auto، responses یا chat باشد.');
@@ -61,11 +61,13 @@ export class AIProvider {
     const signal = AbortSignal.timeout(120_000);
     let protocol: AIProtocol = this.style === 'chat' ? 'chat' : 'responses';
     try {
+      await beforeRequest?.();
       let response = await this.request(base, protocol, instructions, input, signal);
       if (this.style === 'auto' && [404, 405, 501].includes(response.status)) {
         await response.body?.cancel();
         this.log.debug('AI provider does not expose Responses (HTTP ' + response.status + '). Trying Chat Completions.');
         protocol = 'chat';
+        await beforeRequest?.();
         response = await this.request(base, protocol, instructions, input, signal);
       }
       if (!response.ok) {

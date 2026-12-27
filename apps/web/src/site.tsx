@@ -1,24 +1,45 @@
-import type { ComponentType } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import type { ComponentType, ReactNode } from 'react';
 import { skin00 } from './skin00';
 import { skin01 } from './skin01';
 import { skin02 } from './skin02';
-import { useSite, type Category, type FullStory, type Site, type Story } from './site-api';
+import { siteApi, useSite, type Category, type FullStory, type Site, type Story } from './site-api';
 
 // Every skin provides these two pages from the same data. Add a new one here and in the API's `skins`.
 export interface Skin {
-  Home: ComponentType<{ categories: Category[]; category?: string; stories: Story[]; note?: string }>;
+  Home: ComponentType<{ categories: Category[]; category?: string; stories: Story[]; more?: ReactNode; note?: string }>;
   Article: ComponentType<{ categories: Category[]; story?: FullStory; note?: string }>;
 }
 const skins: Record<string, Skin> = { skin00, skin01, skin02 };
 const loading = 'در حال دریافت…';
 
+type StoryPage = { items: Story[]; next: string | null };
+
 export function SiteHome({ category }: { category?: string }) {
   const site = useSite<Site>();
-  const stories = useSite<Story[]>('/articles' + (category ? '?category=' + encodeURIComponent(category) : ''));
+  const section = site.data?.skin === 'skin02' ? 'iran' : category;
+  const stories = useInfiniteQuery({
+    queryKey: ['site', 'feed', section], initialPageParam: '', enabled: !!site.data,
+    queryFn: ({ pageParam }) => {
+      const query = new URLSearchParams();
+      if (section) query.set('category', section);
+      if (pageParam) query.set('cursor', pageParam);
+      return siteApi<StoryPage>('/feed?' + query);
+    },
+    getNextPageParam: page => page.next ?? undefined, refetchInterval: 30_000,
+  });
   if (!site.data) return <p>{site.error?.message ?? loading}</p>;
   const { Home } = skins[site.data.skin] ?? skin01;
-  return <Home categories={site.data.categories} category={category} stories={stories.data ?? []}
-    note={stories.data?.length ? undefined : stories.error?.message ?? (stories.isPending ? loading : 'هنوز خبری منتشر نشده است.')} />;
+  const rows = stories.data?.pages.flatMap(page => page.items) ?? [];
+  const items = [...new Map(rows.map(row => [row.id, row])).values()];
+  const more = stories.hasNextPage && <div className="site-more">
+    {stories.isFetchNextPageError && <p role="alert">{stories.error.message}</p>}
+    <button type="button" disabled={stories.isFetching} onClick={() => void stories.fetchNextPage()}>
+      {stories.isFetchingNextPage ? loading : 'خبرهای بیشتر'}
+    </button>
+  </div>;
+  return <Home categories={site.data.categories} category={section} stories={items} more={more}
+    note={items.length ? undefined : stories.error?.message ?? (stories.isPending ? loading : 'هنوز خبری منتشر نشده است.')} />;
 }
 
 export function SiteArticle({ id }: { id: string }) {

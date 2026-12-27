@@ -87,7 +87,15 @@ export class NewsAI {
   }
 
   async remove(id: string) {
-    const result = await this.db.draft.deleteMany({ where: { id, mode, userId: reviewer } });
+    const result = await this.db.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(41260727)`;
+      const deleted = await tx.draft.deleteMany({ where: { id, mode, userId: reviewer } });
+      if (deleted.count) {
+        await tx.article.deleteMany({ where: { id, mode } });
+        await tx.editorialJob.updateMany({ where: { articleId: id, mode }, data: { state: 'deleted', reason: 'حذف توسط دبیر', lease: null } });
+      }
+      return deleted;
+    });
     if (!result.count) throw new NotFoundException('خبر پیدا نشد');
     return { id };
   }

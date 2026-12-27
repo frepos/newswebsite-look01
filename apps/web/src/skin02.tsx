@@ -1,3 +1,4 @@
+import { StoryStatus } from './story-status';
 import { Link, Navigate } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 import type { Skin } from './site';
@@ -39,7 +40,7 @@ function Lead({ story }: { story: Story }) {
   const opening = full.data?.body.split(/\n+/).filter(Boolean).slice(0, 2) ?? [];
   return <article className="s2-lead">
     <time dateTime={story.publishedAt}>{when(story.publishedAt)}</time>
-    <h1><Link to="/$section/$slug" params={storyParams(story)}>{story.headline}</Link></h1>
+    <StoryStatus story={story} /><h1><Link to="/$section/$slug" params={storyParams(story)}>{story.headline}</Link></h1>
     <Picture story={story} className="s2-wide" />
     {story.lead && <p className="s2-standfirst">{story.lead}</p>}
     {opening.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
@@ -47,33 +48,33 @@ function Lead({ story }: { story: Story }) {
   </article>;
 }
 
-function Home() {
-  const stories = useSite<Story[]>('/articles?category=iran');
-  const [top, ...rest] = stories.data ?? [];
+const Home: Skin['Home'] = ({ stories, note, more }) => {
+  const [top, ...rest] = stories;
   return <Frame title="مرجع اخبار اقتصادی">
-    {!top ? <p className="s2-note" role="status">{stories.error?.message ?? (stories.isPending ? 'در حال دریافت…' : 'هنوز خبری منتشر نشده است.')}</p> : <>
+    {!top ? <p className="s2-note" role="status">{note}</p> : <>
       <Lead story={top} />
       <ol className="s2-list">{rest.map((story, index) => <li key={story.id}>
         <span className="s2-number" aria-hidden="true">{number.format(index + 2)}</span>
         <div>
-          <h2><Link to="/$section/$slug" params={storyParams(story)}>{story.headline}</Link></h2>
+          <StoryStatus story={story} /><h2><Link to="/$section/$slug" params={storyParams(story)}>{story.headline}</Link></h2>
           <p>{story.lead}</p>
           <time dateTime={story.publishedAt}>{when(story.publishedAt)}</time>
         </div>
         <Picture story={story} className="s2-thumb" />
       </li>)}</ol>
     </>}
+    {more}
   </Frame>;
 }
 
 export const skin02: Skin = {
-  // Navigation and the mixed story list passed in are deliberately ignored.
-  Home: () => <Home />,
+  Home,
   Article: ({ story, note }) => {
     if (story && story.category !== 'iran') return <Navigate to="/" search={{}} replace />;
     return <Frame title={story?.headline ?? 'خبر'}>
       {!story ? <p className="s2-note" role="status">{note}</p> : <article className="s2-story">
         <time dateTime={story.publishedAt}>{when(story.publishedAt)}</time>
+        <StoryStatus story={story} full />
         <h1>{story.headline}</h1>
         {story.lead && <p className="s2-standfirst">{story.lead}</p>}
         <Picture story={story} className="s2-wide" />

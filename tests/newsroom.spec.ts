@@ -6,7 +6,7 @@ const demoReport = 'demo-report-1';
 
 test('reads and bookmarks a report, keeps state and inspects the event', async ({ page, request }) => {
   await request.patch(prefix + '/reports/' + demoReport, { data: { read: false, bookmarked: false } });
-  await page.goto('/news?report=' + demoReport);
+  await page.goto('/adminpanel/news?report=' + demoReport);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('navigation', { name: 'بخش‌های اتاق خبر' }).getByRole('button')).toHaveCount(9);
   const article = page.getByRole('tabpanel');
@@ -25,7 +25,7 @@ test('reads and bookmarks a report, keeps state and inspects the event', async (
   await expect(page.getByText('بانک مرکزی از انتشار جزئیات سیاست ارزی خبر داد')).toBeVisible();
   await request.patch(prefix + '/reports/' + demoReport, { data: { bookmarked: false } });
 });
-test('international scope excludes related spellings and the wire excludes manual reports', async ({ request }) => {
+test('international wire supports global coverage and excludes manual reports', async ({ request }) => {
   const add = async (title: string, sourceId?: string) => {
     const response = await request.post(prefix + '/reports', {
       data: { title, sourceId, text: 'Report summary', url: 'https://example.test/check/' + encodeURIComponent(title) },
@@ -37,7 +37,8 @@ test('international scope excludes related spellings and the wire excludes manua
   const included = await add('Wirecheck TEHRAN, new report', 'bloomberg');
   const manual = await add('Wirecheck manual');
   const wire = await (await request.get(prefix + '/reports?q=Wirecheck')).json();
-  expect(wire.items.map((r: { id: string }) => r.id)).toEqual([included]);
+  expect(wire.items.map((r: { id: string }) => r.id)).toEqual(expect.arrayContaining([included, excluded]));
+  expect(wire.items).toHaveLength(2);
   expect((await request.get(prefix + '/reports/' + excluded)).ok()).toBeTruthy();
   const manualList = await (await request.get(prefix + '/reports?source=manual&q=Wirecheck')).json();
   expect(manualList.items[0].id).toBe(manual);
@@ -49,7 +50,7 @@ test('international scope excludes related spellings and the wire excludes manua
 test('adding a channel message while minimized keeps the text without calling AI', async ({ page }) => {
   const calls: string[] = [];
   page.on('request', req => { if (req.url().includes('/drafts/generate')) calls.push(req.url()); });
-  await page.goto('/news?report=' + demoReport);
+  await page.goto('/adminpanel/news?report=' + demoReport);
   await page.getByRole('button', { name: 'ایجاد خبر از این مطلب' }).click();
   await page.getByLabel('تیتر', { exact: true }).fill('عنوان آزمایشی');
   await page.getByRole('button', { name: 'کوچک‌سازی' }).click();
@@ -62,18 +63,17 @@ test('adding a channel message while minimized keeps the text without calling AI
 
 test('registries, world feeds and Intel remain usable at laptop width', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/news?view=world');
+  await page.goto('/adminpanel/news?view=world');
   await expect(page.getByRole('heading', { name: 'سرخط جهان' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'جستجوهای داغ' })).toBeVisible();
-  await expect(page.getByText('بازار ارز', { exact: true })).toBeVisible();
-  await page.getByLabel('منطقه Google Trends').selectOption('US');
-  await expect(page.getByText('Strait of Hormuz', { exact: true })).toBeVisible();
+  await expect(page.getByText('World leaders gather for regional economic talks')).toBeVisible();
+  await page.getByLabel('ویرایش منطقه‌ای Google News').selectOption('GB');
+  await expect(page.getByText('World leaders gather for regional economic talks')).toBeVisible();
   await page.getByRole('button', { name: 'ابزارهای بیشتر' }).click();
   await page.getByRole('button', { name: 'رصد هوشمند', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'پوشش رسانه‌ای' })).toBeVisible();
   await page.getByRole('button', { name: 'مدیریت منابع' }).click();
   await expect(page.locator('.source-directory').getByText('اکوایران', { exact: true })).toBeVisible();
-  await expect(page.getByText('باشگاه روزنامه‌نگاران ایران', { exact: true })).toBeVisible();
+  await expect(page.locator('.source-directory').getByText('رویترز', { exact: true })).toBeVisible();
 });
 
 test('watches alert once and drafts work with a configured compatible endpoint', async ({ page, request }) => {
@@ -93,7 +93,7 @@ test('watches alert once and drafts work with a configured compatible endpoint',
   expect(alerts.filter((alert: { report: { id: string } }) => alert.report.id === item.id)).toHaveLength(1);
   await request.delete(prefix + '/watches/' + watch.id);
 
-  await page.goto('/news?report=' + demoReport);
+  await page.goto('/adminpanel/news?report=' + demoReport);
   await page.getByRole('button', { name: 'ایجاد خبر از این مطلب' }).click();
   await expect(page.getByRole('heading', { name: 'منابع انتخاب‌شده' })).toBeVisible();
   await page.getByRole('button', { name: 'تولید با هوش مصنوعی' }).click();
@@ -121,7 +121,7 @@ test('lead image generation, preview, persistence, failure, fallback and deletio
   const previous = await (await request.get(prefix + '/preferences')).json();
   await request.patch(prefix + '/preferences', { data: { imageModel: 'flare', imageRatio: 'wide', autoReference: true } });
   try {
-    await page.goto('/news?report=' + demoReport);
+    await page.goto('/adminpanel/news?report=' + demoReport);
     await page.getByRole('button', { name: 'ایجاد خبر از این مطلب' }).click();
     const choice = page.getByLabel('تولید تصویر اصلی', { exact: true });
     await expect(choice).not.toBeChecked();
@@ -174,7 +174,7 @@ test('lead image generation, preview, persistence, failure, fallback and deletio
     await request.delete(path);
     await new Promise(resolve => setTimeout(resolve, 1900));
     expect((await status()).status).toBe('empty');
-    await page.goto('/settings');
+    await page.goto('/adminpanel/settings');
     await page.getByLabel('مدل تصویر').selectOption('sunburst');
     await page.getByLabel('نسبت نمایش').selectOption('square');
     await expect.poll(async () => (await (await request.get(prefix + '/preferences')).json()).imageRatio).toBe('square');
@@ -190,7 +190,7 @@ test('keyboard shortcuts and responsive navigation preserve access to the reader
   const previous = await (await request.get(prefix + '/preferences')).json();
   await request.patch(prefix + '/preferences', { data: { feedWidth: 372, navCollapsed: false } });
   try {
-    await page.goto('/news?report=' + demoReport);
+    await page.goto('/adminpanel/news?report=' + demoReport);
     const separator = page.getByRole('separator', { name: 'عرض فهرست خبر' });
     await expect(separator).toHaveAttribute('aria-valuenow', '372');
     await separator.focus();
@@ -214,8 +214,8 @@ test('keyboard shortcuts and responsive navigation preserve access to the reader
 });
 
 test('source navigation, filtered coverage and Telegram timeline', async ({ page, request }) => {
-  await page.goto('/news');
-  await expect(page.locator('.wire-source')).toHaveCount(9);
+  await page.goto('/adminpanel/news');
+  await expect(page.locator('.wire-source')).toHaveCount(17);
   await page.getByRole('button', { name: 'Reuters', exact: true }).click();
   await expect(page.locator('.feed-item')).toHaveCount(1);
   await page.getByRole('button', { name: 'گروه‌بندی', exact: true }).click();
@@ -236,7 +236,7 @@ test('source navigation, filtered coverage and Telegram timeline', async ({ page
 
 test('manual writing, minimization, suggestions and archive', async ({ page }) => {
   const headline = 'نگارش دستی ' + Date.now();
-  await page.goto('/news?source=irna&report=' + demoReport);
+  await page.goto('/adminpanel/news?source=irna&report=' + demoReport);
   await page.getByRole('button', { name: 'ایجاد خبر از این مطلب' }).click();
   await expect(page.locator('.material-item')).toHaveCount(1);
   await page.locator('.suggestions button').first().click();
@@ -265,7 +265,7 @@ test('manual writing, minimization, suggestions and archive', async ({ page }) =
 });
 
 test('attributed retelling keeps evidence in the editor and removes it from the published copy', async ({ page, request }) => {
-  await page.goto('/news?report=' + demoReport);
+  await page.goto('/adminpanel/news?report=' + demoReport);
   await page.getByRole('button', { name: 'ایجاد خبر از این مطلب' }).click();
   await page.locator('.suggestions button').filter({ hasText: 'ایسنا' }).first().click();
   await page.getByRole('button', { name: 'به نقل از', exact: true }).click();
@@ -310,7 +310,7 @@ test('headline-only sources need text, pasted copy enables retelling, and mode s
 });
 
 test('manual photo selection, model override and provider text fallback', async ({ page, request }) => {
-  await page.goto('/news?report=' + demoReport);
+  await page.goto('/adminpanel/news?report=' + demoReport);
   await page.getByRole('button', { name: 'ایجاد خبر از این مطلب' }).click();
   await page.getByLabel('تولید تصویر اصلی', { exact: true }).check();
   await page.getByLabel('مدل تصویر').selectOption('sunburst');

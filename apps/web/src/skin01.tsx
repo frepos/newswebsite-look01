@@ -1,3 +1,4 @@
+import { StoryStatus } from './story-status';
 import { Link } from '@tanstack/react-router';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowLeft, CalendarDays, Clock3, Search, X } from 'lucide-react';
@@ -132,7 +133,7 @@ function Latest({ stories }: { stories: Story[] }) {
     <ol className="divide-y divide-[var(--gd-line)]">
       {stories.map(story => <li key={story.id}><Link to="/$section/$slug" params={storyParams(story)} className="group grid min-h-[3.7rem] grid-cols-[42px_minmax(0,1fr)] items-start gap-2 py-3 text-sm font-bold leading-6">
         <span className="text-[var(--gd-rust)]"><Published value={story.publishedAt} /></span>
-        <span dir="auto" className="group-hover:text-[var(--gd-rust)]">{story.headline}</span>
+        <span dir="auto" className="group-hover:text-[var(--gd-rust)]"><StoryStatus story={story} />{story.headline}</span>
       </Link></li>)}
     </ol>
   </aside>;
@@ -143,6 +144,7 @@ function Card({ story, categories }: { story: Story; categories: Category[] }) {
     <div className="relative aspect-[1.9] overflow-hidden"><StoryImage story={story} /></div>
     <div className="flex flex-1 flex-col gap-2 px-4 pb-4 pt-3">
       <span className={topical}>{titleOf(categories, story.category) ?? 'اقتصاد'}</span>
+      <StoryStatus story={story} />
       <h3 dir="auto" className="text-lg font-extrabold leading-[1.65] group-hover:text-[var(--gd-rust)]">{story.headline}</h3>
       {story.lead && <p dir="auto" className="line-clamp-2 text-sm leading-6 text-[var(--gd-muted)]">{story.lead}</p>}
       <span className="mt-auto flex items-center gap-1.5 pt-1 text-sm text-[var(--gd-muted)]"><Clock3 size={16} aria-hidden="true" /><Published value={story.publishedAt} full /></span>
@@ -151,10 +153,9 @@ function Card({ story, categories }: { story: Story; categories: Category[] }) {
 }
 
 function Front({ stories, categories, category }: { stories: Story[]; categories: Category[]; category?: string }) {
-  const [expanded, setExpanded] = useState(false);
   const [top, ...rest] = stories;
   if (!top) return null;
-  const cards = category ? stories : expanded ? rest : rest.slice(0, 3);
+  const cards = category ? stories : rest.slice(5);
   return <>
     {!category && <div className={`grid gap-5 ${rest.length ? 'lg:grid-cols-[minmax(0,2.34fr)_minmax(0,1fr)]' : ''}`}>
       <Link to="/$section/$slug" params={storyParams(top)} className="group relative isolate flex min-h-[350px] min-w-0 items-end overflow-hidden text-white sm:min-h-[398px]">
@@ -162,6 +163,7 @@ function Front({ stories, categories, category }: { stories: Story[]; categories
         <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-[#0a1018] from-10% via-[#0a1018]/75 via-44% to-transparent" />
         <div className="relative w-full px-5 pb-6 pt-24 sm:px-8 sm:pb-8">
           <span className="inline-block rounded-sm bg-[var(--gd-gold)] px-2.5 py-1 text-sm font-black text-[var(--gd-ink)]">{titleOf(categories, top.category) ?? 'گزارش ویژه'}</span>
+          <StoryStatus story={top} />
           <h2 dir="auto" className="mt-3 max-w-3xl text-3xl font-black leading-[1.4] sm:text-[42px]">{top.headline}</h2>
           {top.lead && <p dir="auto" className="mt-2 line-clamp-3 max-w-2xl text-sm leading-7 text-[#f0f1f2] sm:text-base">{top.lead}</p>}
           <span className="mt-3 inline-flex items-center gap-2 text-sm font-extrabold text-[#ffbf73] group-hover:underline">مطالعه خبر <ArrowLeft size={17} aria-hidden="true" /></span>
@@ -172,7 +174,6 @@ function Front({ stories, categories, category }: { stories: Story[]; categories
     {!!cards.length && <section aria-label={category ? 'مطالب این بخش' : 'خبرهای دیگر'} className={category ? '' : 'mt-6'}>
       {!category && <div className="relative flex min-h-11 flex-wrap items-start justify-between gap-x-4">
         <div className="min-w-[9rem] flex-1"><Heading title="خبرهای دیگر" /></div>
-        {rest.length > 3 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)} className={`inline-flex min-h-11 items-center gap-2 px-1 hover:underline ${topical}`}>{expanded ? 'نمایش کمتر' : 'خبرهای بیشتر'} <ArrowLeft size={17} aria-hidden="true" /></button>}
       </div>}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{cards.map(story => <Card key={story.id} story={story} categories={categories} />)}</div>
     </section>}
@@ -185,11 +186,12 @@ function Related({ current }: { current: string }) {
 }
 
 export const skin01: Skin = {
-  Home: ({ categories, category, stories, note }) => {
+  Home: ({ categories, category, stories, note, more }) => {
     const title = titleOf(categories, category) ?? (category ? 'خبرهای این بخش' : 'در صدر خبرها');
     return <Frame categories={categories} category={category} pageTitle={category ? title : 'مرجع اخبار اقتصادی'}>
       <Heading title={title} level="h1" />
       {note ? <p role="status" className="border border-[var(--gd-line)] bg-white px-4 py-12 text-center text-[var(--gd-muted)]">{note}</p> : <Front key={category ?? 'home'} stories={stories} categories={categories} category={category} />}
+      {more}
     </Frame>;
   },
   Article: ({ categories, story, note }) => <Frame categories={categories} category={story?.category} pageTitle={story?.headline ?? 'خبر'}>
@@ -198,6 +200,7 @@ export const skin01: Skin = {
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2.34fr)_minmax(0,1fr)]">
         <article className="min-w-0 border border-[var(--gd-line)] bg-white px-5 py-6 sm:p-9">
           <Link to="/" search={{ category: story.category }} className={`inline-flex min-h-11 items-center hover:underline ${topical}`}>{titleOf(categories, story.category) ?? 'اقتصاد'}</Link>
+          <StoryStatus story={story} full />
           <h1 dir="auto" className="text-[clamp(1.75rem,4vw,2.75rem)] font-black leading-[1.45]">{story.headline}</h1>
           {story.lead && <p dir="auto" className="mt-3 border-s-4 border-[var(--gd-gold)] ps-3 text-lg font-bold leading-8 text-[var(--gd-muted)]">{story.lead}</p>}
           <span className="mt-4 flex items-center gap-2 text-sm text-[var(--gd-muted)]"><Clock3 size={16} aria-hidden="true" /><Published value={story.publishedAt} full /></span>

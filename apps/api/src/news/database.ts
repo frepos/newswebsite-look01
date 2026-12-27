@@ -8,7 +8,7 @@ export const defaultPreferences = {
   density: 'comfortable', feedWidth: 372, navCollapsed: false,
   imageModel: 'sunburst', imageStyle: 'photo', imageQuality: 'high', autoReference: true, liveImageSearch: true, imageRatio: 'wide',
 };
-export const mode: NewsMode = 'live';
+export const mode: NewsMode = process.env.NEWS_MODE === 'demo' ? 'demo' : 'live';
 
 export async function bootstrapCatalog(db: PrismaClient) {
   await db.user.upsert({

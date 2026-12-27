@@ -58,7 +58,7 @@ export function Archive() {
       </article>)}</section>}
     {archive.hasNextPage && <Button disabled={archive.isFetchingNextPage} onClick={() => void archive.fetchNextPage()}>خبرهای بیشتر</Button>}
     <Modal open={Boolean(target)} onOpenChange={() => setTarget(undefined)} title="حذف خبر">
-      <p>«{target?.headline}» همراه تصویر و تاریخچه نسخه‌ها حذف شود؟</p>
+      <p>«{target?.headline}» همراه تصویر، تاریخچه و نسخهٔ منتشرشده در سایت حذف شود؟</p>
       {remove.error && <p className="error-text">{remove.error.message}</p>}
       <div className="dialog-actions"><Button onClick={() => setTarget(undefined)}>انصراف</Button>
         <Button variant="danger" disabled={remove.isPending} onClick={() => target && remove.mutate(target.id, { onSuccess: () => { setTarget(undefined); notify('خبر حذف شد'); } })}>حذف</Button></div>

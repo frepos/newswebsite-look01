@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Put, Query, StreamableFile } from '@nestjs/common';
 import { ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsIn } from 'class-validator';
+import { EditorialStore, record } from './editorial-store';
 import type { DraftText } from '../../../../packages/shared/src';
 import { Database, mode, reviewer } from './database';
 
@@ -8,7 +9,7 @@ const categories = [{ id: 'iran', title: 'اقتصاد ایران' }, { id: 'wor
 const categoryIds = categories.map(item => item.id);
 // The first entry is the default. Earlier stored values that are no longer listed fall back to it.
 const skins = ['skin01', 'skin00', 'skin02'];
-const fields = { id: true, category: true, headline: true, lead: true, alt: true, caption: true, publishedAt: true, imageUrl: true, sources: true } as const;
+const fields = { format: true, revisedAt: true, updatedAt: true, id: true, category: true, headline: true, lead: true, alt: true, caption: true, publishedAt: true, imageUrl: true, sources: true } as const;
 // Editorial citation markers such as [1] are not shown to readers.
 const clean = (text: string) => text.replace(/[ \t]*\[[\d۰-۹٠-٩ ,،–-]+\]/g, '').trim();
 
@@ -18,7 +19,7 @@ class SkinBody { @ApiProperty({ enum: skins }) @IsIn(skins) skin!: string; }
 @ApiTags('Site')
 @Controller('site')
 export class SiteController {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: Database, private readonly desk: EditorialStore) {}
 
   @Get() async site() {
     const setting = await this.db.siteSetting.findUnique({ where: { id: 'site' } });
@@ -31,9 +32,19 @@ export class SiteController {
   }
 
   @Get('articles') async articles(@Query('category') category?: string) {
+    return this.list(category, undefined, 40);
+  }
+
+  @Get('feed') async feed(@Query('category') category?: string, @Query('cursor') cursor?: string) {
+    const rows = await this.list(category, cursor, 21);
+    return { items: rows.slice(0, 20), next: rows.length > 20 ? rows[19].id : null };
+  }
+
+  private async list(category: string | undefined, cursor: string | undefined, take: number) {
     const rows = await this.db.article.findMany({
-      where: { mode, category: typeof category === 'string' ? category : { in: categoryIds } },
-      orderBy: { publishedAt: 'desc' }, take: 40, select: fields,
+      where: { mode, visible: true, category: typeof category === 'string' ? category : { in: categoryIds } },
+      orderBy: [{ promoted: 'desc' }, { publishedAt: 'desc' }, { id: 'desc' }], take, select: fields,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     const pictured = new Set((await this.db.article.findMany({
       where: { id: { in: rows.map(row => row.id) }, image: { not: null } }, select: { id: true },
@@ -43,38 +54,60 @@ export class SiteController {
 
   @Get('articles/:id') async article(@Param('id') id: string) {
     // The address carries only the last 8 characters of the id; a full id also matches.
-    const row = id.length >= 8 ? await this.db.article.findFirst({ where: { id: { endsWith: id }, mode }, select: { ...fields, body: true, updatedAt: true } }) : null;
+    const row = id.length >= 8 ? await this.db.article.findFirst({ where: { id: { endsWith: id }, mode, visible: true }, select: { ...fields, body: true, updatedAt: true } }) : null;
     if (!row) throw new NotFoundException('خبر پیدا نشد');
     const hasImage = !!row.imageUrl || await this.db.article.count({ where: { id: row.id, image: { not: null } } }) > 0;
     return { ...row, hasImage };
   }
 
   @Get('articles/:id/image') async image(@Param('id') id: string) {
-    const row = await this.db.article.findFirst({ where: { id, mode }, select: { image: true } });
+    const row = await this.db.article.findFirst({ where: { id, mode, visible: true }, select: { image: true } });
     if (!row?.image) throw new NotFoundException('تصویر پیدا نشد');
     return new StreamableFile(Buffer.from(row.image), { type: 'image/png' });
   }
 
   @Get('publication/:id') async publication(@Param('id') id: string) {
-    const row = await this.db.article.findFirst({ where: { id, mode }, select: { category: true, updatedAt: true } });
+    const row = await this.db.article.findFirst({ where: { id, mode, visible: true }, select: { category: true, updatedAt: true } });
     return { published: row };
   }
 
   @Put('publication/:id') async publish(@Param('id') id: string, @Body() { category }: PublishBody) {
-    const draft = await this.db.draft.findFirst({ where: { id, mode, userId: reviewer }, include: { image: true } });
-    if (!draft) throw new NotFoundException('پیش‌نویس پیدا نشد');
-    const content = draft.content as unknown as DraftText;
-    const data = {
-      category, headline: clean(content.headline), lead: clean(content.lead), body: clean(content.body),
-      image: draft.image?.png ?? null, alt: draft.image?.alt ?? '', caption: draft.image?.caption ?? '',
-    };
-    if (!data.headline || !data.body) throw new BadRequestException('تیتر و متن خبر را وارد کنید.');
-    await this.db.article.upsert({ where: { id }, create: { id, mode, ...data }, update: data });
+    await this.desk.locked(async tx => {
+      const draft = await tx.draft.findFirst({ where: { id, mode, userId: reviewer }, include: { image: true } });
+      if (!draft) throw new NotFoundException('پیش‌نویس پیدا نشد');
+      const content = draft.content as unknown as DraftText;
+      const data = {
+        category, headline: clean(content.headline), lead: clean(content.lead), body: clean(content.body),
+        image: draft.image?.png ?? null, alt: draft.image?.alt ?? '', caption: draft.image?.caption ?? '',
+      };
+      if (!data.headline || !data.body) throw new BadRequestException('تیتر و متن خبر را وارد کنید.');
+      const previous = await tx.article.findFirst({ where: { id, mode } });
+      const job = await tx.editorialJob.findUnique({ where: { articleId: id } });
+      const reports = await tx.report.findMany({ where: { id: { in: draft.sourceIds }, mode }, include: { source: true } });
+      const sources = reports.map(r => ({ name: r.source.name, url: r.url }));
+      const revised = previous && (data.headline !== previous.headline || data.body !== previous.body || data.lead !== previous.lead);
+      const changes = { ...data, visible: true, owned: true, reportIds: draft.sourceIds, sources,
+        imageUrl: data.image ? null : previous?.imageUrl ?? null };
+      const saved = await tx.article.upsert({ where: { id }, create: { id, mode, ...changes },
+        update: { ...changes, revisedAt: revised ? new Date() : undefined } });
+      const entry = { category, headline: data.headline, state: 'owned', reason: 'انتشار دستی', lease: null,
+        reportIds: [...new Set([...(job?.reportIds ?? []), ...draft.sourceIds])] };
+      const current = await tx.editorialJob.upsert({ where: { articleId: id }, update: entry,
+        create: { ...entry, id: 'article-' + id, articleId: id, mode, score: 0, format: 'article', fingerprint: 'manual', dueAt: new Date() } });
+      await record(tx, current, 'manual', entry.reason, previous ?? saved);
+    });
     return this.publication(id);
   }
 
   @Delete('publication/:id') async unpublish(@Param('id') id: string) {
-    await this.db.article.deleteMany({ where: { id, mode } });
+    await this.desk.locked(async tx => {
+      const job = await tx.editorialJob.findFirst({ where: { articleId: id, mode } });
+      await tx.article.updateMany({ where: { id, mode }, data: { visible: false, owned: true } });
+      if (job && job.state !== 'deleted') {
+        await tx.editorialJob.update({ where: { id: job.id }, data: { state: 'withdrawn', reason: 'توقف انتشار به درخواست دبیر', lease: null } });
+        await record(tx, job, 'withdraw');
+      }
+    });
     return { published: null };
   }
 }

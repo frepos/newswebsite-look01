@@ -4,21 +4,21 @@ Last reviewed 2026-12-27. See [AGENTS.md](AGENTS.md) for the repository workflow
 
 ## Checkout and publication
 
-- `main` tracks `origin/main`. Cleanup checkpoint `v0-1.1.2-remove-unused-code` started at `4c7fd4c`, two commits ahead of the local upstream ref. Publication requires explicit authorization.
+- `main` tracks `origin/main`. Editorial desk checkpoint `v0-2.0.0-editorial-desk` started at `1f78b11`, three commits ahead of the local upstream ref. Publication requires explicit authorization.
 
 ## Current capabilities and evidence
 
 - The public homepage is `/`, and article links use `/اخبار-اقتصادی/<slug>`. The internal workspace starts at `/adminpanel` and redirects to `/adminpanel/news`. News and Settings are the working modules in the Persian RTL shell. The admin uses a shared reviewer on a trusted network.
 - Editors can monitor sources, write or generate drafts, add lead images, and publish saved drafts. The public site renders `skin00`, `skin01`, and `skin02`, selectable in Settings. `skin01` is the fallback. The site API serves categories, settings, and published articles under `/api/v1/site`.
-- The scheduled publisher uses the configured AI provider to rewrite or translate collected reports. Current daily caps are 20 stories for Iran and 10 for World.
-- On 2026-12-27, typecheck, all 16 backend tests and the production build passed before and after cleanup. Chrome with fixture API responses verified homepage-to-article navigation on all three skins, the newsroom, draft archive and settings. Database-backed publishing, migrations and deployment still need verification.
+- The desk evaluates every five minutes. Iran allows 80 stories/day, 8/hour and 160 calls/day. World allows 50/day, 5/hour and 100 calls/day. See [README.md](README.md) for controls and manual takeover.
+- Typecheck, production build, 19 unit tests, 13 Chrome tests and PostgreSQL integration passed. Rehearsed the migration with 4,045 reports and 15 published stories before upgrading development. At 12:43 Tehran, 21 stories were visible. Review .review/desk-24h.json after 2026-12-28 11:49:30 Tehran for publication volume and quality signals.
 
 ## Open gaps and next review
 
 | ID | Gap and impact | Status | Evidence or next action |
 | --- | --- | --- | --- |
-| NEWS-01 | Browser coverage uses earlier routes and Google Trends controls. | Open | Review [the Playwright suite](tests/newsroom.spec.ts) against current navigation and fixtures before relying on it for release evidence. |
-| NEWS-02 | Publishing and skin switching lack current runtime evidence. | Open | Use an isolated PostgreSQL database and fixture provider. Verify a saved draft publishes to `/`, its article link opens, each skin renders, and the scheduled publisher produces a story from eligible fixture reports. |
+| NEWS-01 | Browser routes and fixtures | Verified | Updated navigation and demo tests passed in Chrome. |
+| NEWS-02 | Publishing and skin switching | Verified | Tested manual publishing, withdrawal and all three skins. Verified live automated publication in both sections. |
 
 ## Operational notes
 

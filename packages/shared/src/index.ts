@@ -1,6 +1,6 @@
 export type NewsMode = 'live' | 'demo';
 export type SourceKind = 'LOCAL' | 'SOCIAL' | 'INTERNATIONAL' | 'DISCOVERY' | 'WORLD' | 'TRENDS' | 'MANUAL';
-export type NewsTab = 'feed' | 'events' | 'breaking' | 'unread' | 'bookmarks' | 'intel' | 'world' | 'discovery' | 'watches' | 'saved' | 'sources' | 'groups' | 'generate' | 'drafts';
+export type NewsTab = 'feed' | 'events' | 'breaking' | 'unread' | 'bookmarks' | 'intel' | 'world' | 'discovery' | 'watches' | 'saved' | 'sources' | 'groups' | 'generate' | 'drafts' | 'desk';
 
 export interface EndpointStatus {
   id: string;

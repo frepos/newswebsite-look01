@@ -11,7 +11,7 @@ export function PublishControls({ draftId, dirty }: { draftId: string; dirty: bo
   const category = choice || published?.category || site.data?.categories[0]?.id || '';
   const change = useMutation({
     mutationFn: (method: 'PUT' | 'DELETE') => siteApi('/publication/' + draftId, method, method === 'PUT' ? { category } : undefined),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['site'] }),
+    onSuccess: () => Promise.all(['site', 'news'].map(key => client.invalidateQueries({ queryKey: [key] }))),
   });
   return <div className="maker-actions">
     <span role="status">{change.error?.message ?? (dirty ? 'برای انتشار، ابتدا ذخیره کنید' : published ? 'منتشر شده' : 'منتشر نشده')}</span>

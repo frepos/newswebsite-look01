@@ -31,7 +31,7 @@ export class Collection implements OnApplicationBootstrap {
   async schedule() { await this.refresh(); }
 
   async refresh() {
-    if (mode === 'demo' || this.running) return;
+    if (mode === 'demo' || process.env.NEWS_COLLECTION === 'off' || this.running) return;
     this.running = true;
     try {
       const endpoints = await this.db.endpoint.findMany({

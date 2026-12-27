@@ -1,3 +1,4 @@
+import { StoryStatus } from './story-status';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { Skin } from './site';
@@ -43,7 +44,7 @@ function Latest({ stories }: { stories: Story[] }) {
   return <aside className="l1-latest" aria-label="آخرین خبرها">
     <h2>آخرین خبرها</h2>
     <ol>{stories.map(story => <li key={story.id}>
-      <Link to="/$section/$slug" params={storyParams(story)}><time dateTime={story.publishedAt}>{time(story.publishedAt)}</time><span>{story.headline}</span></Link>
+      <Link to="/$section/$slug" params={storyParams(story)}><time dateTime={story.publishedAt}>{time(story.publishedAt)}</time><span><StoryStatus story={story} />{story.headline}</span></Link>
     </li>)}</ol>
   </aside>;
 }
@@ -53,7 +54,7 @@ function Card({ story, categories }: { story: Story; categories: Category[] }) {
     {story.hasImage ? <img src={imageUrl(story)} alt={story.alt} loading="lazy" /> : <div className="l1-blank" aria-hidden="true">{titleOf(categories, story.category)}</div>}
     <div>
       <b>{titleOf(categories, story.category)}</b>
-      <h3>{story.headline}</h3>
+      <h3><StoryStatus story={story} />{story.headline}</h3>
       <p>{story.lead}</p>
       <time dateTime={story.publishedAt}>{day(story.publishedAt)}، {time(story.publishedAt)}</time>
     </div>
@@ -70,16 +71,16 @@ function Front({ stories, categories, title }: { stories: Story[]; categories: C
         {top.hasImage && <img src={imageUrl(top)} alt={top.alt} />}
         <div>
           <b>{titleOf(categories, top.category)}</b>
-          <h1>{top.headline}</h1>
+          <StoryStatus story={top} /><h1>{top.headline}</h1>
           <p>{top.lead}</p>
           <span>ادامه خبر ←</span>
         </div>
       </Link>
       {rest.length > 0 && <Latest stories={rest.slice(0, 5)} />}
     </div>
-    {rest.length > 0 && <>
+    {rest.length > 5 && <>
       <Heading>خبرهای دیگر</Heading>
-      <div className="l1-grid">{rest.map(story => <Card key={story.id} story={story} categories={categories} />)}</div>
+      <div className="l1-grid">{rest.slice(5).map(story => <Card key={story.id} story={story} categories={categories} />)}</div>
     </>}
   </>;
 }
@@ -91,13 +92,15 @@ function Aside({ current }: { current: string }) {
 }
 
 export const skin00: Skin = {
-  Home: ({ categories, category, stories, note }) => <Frame categories={categories} category={category}>
+  Home: ({ categories, category, stories, note, more }) => <Frame categories={categories} category={category}>
     {note ? <p className="l1-note" role="status">{note}</p> : <Front stories={stories} categories={categories} title={titleOf(categories, category) ?? 'در صدر خبرها'} />}
+    {more}
   </Frame>,
   Article: ({ categories, story, note }) => <Frame categories={categories} category={story?.category}>
     {!story ? <p className="l1-note" role="status">{note}</p> : <div className="l1-reading">
       <article>
         <Link to="/" search={{ category: story.category }} className="l1-tag">{titleOf(categories, story.category)}</Link>
+        <StoryStatus story={story} full />
         <h1>{story.headline}</h1>
         {story.lead && <p className="l1-standfirst">{story.lead}</p>}
         <time dateTime={story.publishedAt}>{day(story.publishedAt)}، ساعت {time(story.publishedAt)}</time>

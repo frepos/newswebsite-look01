@@ -45,6 +45,8 @@ export const endpoints: EndpointConfig[] = [
   { id: 'ecoiran-telegram', sourceId: 'ecoiran', label: 'کانال تلگرام', url: 'https://t.me/s/ecoiran_webtv', adapter: 'telegram', collection: 'feed', section: 'economy' },
   rss('bloomberg-markets', 'bloomberg', 'بازارها', 'https://www.bloomberg.com/feeds/markets/news.rss', 'economy'),
   rss('economist-finance-and-economics', 'economist', 'اقتصاد و مالی', 'https://www.economist.com/finance-and-economics/rss.xml', 'economy'),
+  rss('ft-economy', 'ft', 'اقتصاد جهان', 'https://www.ft.com/global-economy?format=rss', 'economy'),
+  rss('wsj-economy', 'wsj', 'اقتصاد', 'https://feeds.content.dowjones.io/public/rss/socialeconomyfeed', 'economy'),
   rss('bbc-business', 'bbc', 'اقتصاد', 'https://feeds.bbci.co.uk/news/business/rss.xml', 'economy'),
   // Every international source is searched for general world economy news, and again for Iran-related news.
   ...sources.filter(source => source.kind === 'INTERNATIONAL').flatMap(({ id }) => [

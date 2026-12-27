@@ -201,6 +201,11 @@ model DraftVersion {
 // Published snapshot of a draft: the site shows this, so later edits stay private until republished.
 model Article {
   id          String   @id
+  visible     Boolean @default(true)
+  owned       Boolean @default(false)
+  promoted    Boolean @default(false)
+  format      String @default("article")
+  revisedAt   DateTime?
   auto        Boolean  @default(false)
   imageUrl    String?
   sources     Json     @default("[]")
@@ -221,4 +226,48 @@ model Article {
 model SiteSetting {
   id   String @id
   skin String
+}
+
+model EditorialJob {
+  id          String @id
+  mode        String
+  category    String
+  headline    String
+  score       Int
+  format      String
+  reportIds   String[]
+  fingerprint String
+  articleId   String? @unique
+  state       String
+  reason      String
+  attempts    Int @default(0)
+  dueAt       DateTime
+  lease       String?
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@index([mode, category, state, dueAt])
+  @@index([mode, updatedAt])
+}
+
+model EditorialLog {
+  id         String @id @default(cuid())
+  mode       String
+  category   String
+  jobId      String
+  action     String
+  detail     String @default("")
+  snapshot   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([mode, category, action, createdAt])
+  @@index([jobId, createdAt])
+}
+
+model EditorialControl {
+  id           String @id
+  paused       Boolean @default(false)
+  blockedUntil DateTime?
+  problem      String?
+  checkedAt    DateTime?
 }

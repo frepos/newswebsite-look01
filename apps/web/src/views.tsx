@@ -71,7 +71,7 @@ export function WorldWorkspace({ view, search, onNews }: { view: 'world' | 'disc
   const [pages, setPages] = useState<Report[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const query = useNewsQuery<ReportPage>(withQuery('/reports', { region: collection, cursor }), 'world/' + collection + '/' + cursor, true, !cursor ? 45_000 : undefined);
+  const query = useNewsQuery<ReportPage>(withQuery('/reports', { region: collection, cursor: cursor ?? undefined }), 'world/' + collection + '/' + cursor, true, !cursor ? 45_000 : undefined);
   const current = useNewsQuery<ReportDetail>('/reports/' + search.report, 'report/' + search.report, Boolean(search.report));
   const status = useStatus();
   const patch = useNewsMutation<Report, { id: string; read?: boolean; bookmarked?: boolean; breaking?: boolean }>(

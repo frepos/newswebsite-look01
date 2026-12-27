@@ -9,7 +9,7 @@ const sample = [
   ['ecoiran', 'واکنش بازار به برنامه ارزی تازه بانک مرکزی', 'تحلیل اکوایران از تغییرات معاملات صبح امروز و واکنش معامله‌گران به اعلام سیاست جدید.', 'economy'],
   ['tasnim', 'افزایش عرضه ارز در بازار تجاری از هفته آینده', 'عرضه ارز در بازار تجاری پس از انتشار اطلاعیه جدید بانک مرکزی تغییر می‌کند.', 'economy'],
   ['reuters', 'Iran announces new currency measures as traders assess outlook', 'The central bank described a revised foreign-currency mechanism in an announcement on Sunday.', 'economy'],
-  ['journalists', 'گفت‌وگو با دبیران اقتصادی درباره دستور کار امروز', 'چند دبیر اقتصادی درباره منابع قابل بررسی و پوشش خبرهای بازار گفت‌وگو کردند.', 'society'],
+  ['tasnim', 'گفت‌وگو با دبیران اقتصادی درباره دستور کار امروز', 'چند دبیر اقتصادی درباره منابع قابل بررسی و پوشش خبرهای بازار گفت‌وگو کردند.', 'society'],
   ['bloomberg', 'Oil traders monitor shipping through the Strait of Hormuz', 'Market participants are watching shipping updates and maritime notices.', 'economy'],
   ['irna', 'افزایش ظرفیت حمل‌ونقل ریلی در بندر شهید رجایی', 'مسئولان بندر از تغییر ظرفیت جابه‌جایی بار در مسیر ریلی خبر دادند.', 'economy'],
   ['isna', 'پیش‌بینی بارش در استان‌های شمالی از امشب', 'سازمان هواشناسی برای چند استان شمالی کشور هشدار بارش صادر کرد.', 'weather'],
