@@ -3,6 +3,7 @@ import { Interval } from '@nestjs/schedule';
 import type { EditorialJob, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AIProvider } from './ai-provider';
+import { aiOperation } from './ai-usage';
 import { sources } from './catalog';
 import { hostMatches, normalize } from './content';
 import { mode } from './database';
@@ -192,12 +193,13 @@ export class AutoPublisher implements OnApplicationBootstrap {
       if (!await capacity(tx, lane, !!previous, true) || !await tx.editorialJob.count({ where: { id: job.id, lease: job.lease } })) throw new Deferred();
       await record(tx, job, 'call');
     });
-    const copy = await this.writer.write(material, decision.format, decision.score, thresholds.high, previous, reserve);
+    const operation = aiOperation('desk', previous ? { kind: 'article', id: previous.id } : undefined);
+    const copy = await this.writer.write(material, decision.format, decision.score, thresholds.high, previous, operation, reserve);
     await db.editorialControl.updateMany({ where: { id: controlId, blockedUntil: { lte: new Date() } },
       data: { blockedUntil: null, problem: null } });
     if (copy.held) return this.finish(job, copy.reject ? 'rejected' : 'held', copy.reject ? 'نامرتبط یا تکراری' : 'شواهد ناکافی، متناقض یا بدون تحول تازه');
     if (previous && normalize(previous.body) === normalize(copy.data.body)) return this.finish(job, 'unchanged', 'بدون تغییر محتوایی');
-    await this.store.locked(async tx => {
+    const articleId = await this.store.locked(async tx => {
       if (!await tx.editorialJob.count({ where: { id: job.id, lease: job.lease, state: 'working' } })) return;
       if (!await capacity(tx, lane, !!previous, false)) throw new Deferred();
       const latest = await tx.report.findMany({ where: { mode, id: { in: job.reportIds }, source: { enabled: true } },
@@ -222,7 +224,9 @@ export class AutoPublisher implements OnApplicationBootstrap {
       await tx.editorialJob.update({ where: { id: job.id }, data: { state: 'published', format, lease: null, articleId: published.id,
         reason, headline: published.headline, attempts: 0 } });
       await record(tx, job, action, reason, previous ?? published);
+      return published.id;
     });
+    if (articleId) await this.ai.recordWork(operation, previous ? 'update' : 'publication', { kind: 'article', id: articleId });
   }
 }
 

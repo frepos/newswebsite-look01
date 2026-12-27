@@ -16,7 +16,11 @@ export default defineConfig({
       command: 'node -r dotenv/config -r ts-node/register/transpile-only src/main.ts',
       cwd: './apps/api',
       url: 'http://127.0.0.1:3418/api/v1/news/status',
-      env: { PORT: '3418', NEWS_MODE: 'demo', AI_BASE_URL: 'http://127.0.0.1:3419/v1', AI_API_KEY: 'test-token', AI_MODEL: 'newsroom-test', AI_API_STYLE: 'auto' },
+      env: {
+        PORT: '3418', NEWS_MODE: 'demo', AI_BASE_URL: 'http://127.0.0.1:3419/v1', AI_API_KEY: 'test-token',
+        AI_MODEL: 'newsroom-test', AI_API_STYLE: 'auto',
+        NEWS_AI_RATES_USD: '{"newsroom-test":{"inputPerMillion":1,"outputPerMillion":4}}',
+      },
       timeout: 60_000,
     },
     {

@@ -57,6 +57,7 @@ createServer(async (request, response) => {
       type: 'response.completed',
       response: {
         id: 'resp-newsroom-test', status: 'completed', model: input.model,
+        usage: { input_tokens: 120, output_tokens: 36, total_tokens: 156 },
         output: [{ type: 'message', content: [{ type: 'output_text', text: content }] }],
       },
     }) + '\n\n',

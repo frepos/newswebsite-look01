@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AIResponseError, readAIImage, readAIText } from './ai-response';
+import { AIResponseError, readAIImage, readAIText, type ProviderUsage } from './ai-response';
 
 const headers = { 'Content-Type': 'text/event-stream; charset=utf-8' };
 const sse = (events: string[]) => new Response(events.join('\r\n\r\n') + '\r\n\r\n', { headers });
@@ -76,4 +76,27 @@ test('still reads Chat Completions JSON and streamed choices', async () => {
   ]);
   assert.equal(await readAIText(stream, 'chat'), 'آماده است');
   await assert.rejects(readAIText(sse(['data: {"error":{"message":"request failed"}}']), 'chat'), AIResponseError);
+});
+
+test('collects Responses JSON totals and Chat SSE usage-only chunks without changing the output', async () => {
+  const observed: ProviderUsage[] = [];
+  const observe = (usage: ProviderUsage) => observed.push(usage);
+  const response = Response.json({ ...finalOutput, model: 'text-fixture', usage: { total_tokens: 32 } });
+  assert.equal(await readAIText(response, 'responses', observe), 'آماده');
+  assert.deepEqual(observed.pop(), { reportedModel: 'text-fixture', totalTokens: 32 });
+  const stream = sse([
+    'data: {"choices":[{"index":0,"delta":{"content":"آماده"}}]}',
+    'data: {"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":3}}',
+    'data: [DONE]',
+  ]);
+  assert.equal(await readAIText(stream, 'chat', observe), 'آماده');
+  assert.deepEqual(observed.pop(), { inputTokens: 7, outputTokens: 3, totalTokens: 10 });
+});
+
+test('observes usage reported in a failed image completion', async () => {
+  let usage: ProviderUsage | undefined;
+  await assert.rejects(readAIImage(sse([
+    event('response.incomplete', { response: { model: 'text-fixture', usage: { input_tokens: 0, output_tokens: -1 } } }),
+  ]), observed => { usage = observed; }), { issue: 'incomplete' });
+  assert.deepEqual(usage, { reportedModel: 'text-fixture', inputTokens: 0 });
 });

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Article } from '@prisma/client';
 import { AIProvider } from './ai-provider';
+import type { AiOperation } from './ai-usage';
 import { normalize, publicUrl } from './content';
 import { type Candidate, tier } from './editorial-policy';
 
@@ -75,10 +76,10 @@ export function validateCopy(raw: string, reports: SourceInput[], format: string
 export class EditorialWriter {
   constructor(private readonly ai: AIProvider) {}
 
-  async write(items: Candidate[], format: string, score: number, high: number, previous: Article | null, reserve: () => Promise<void>) {
+  async write(items: Candidate[], format: string, score: number, high: number, previous: Article | null, operation: AiOperation, reserve: () => Promise<void>) {
     const reports = items.map(sourceInput);
     const prior = previous && { headline: previous.headline, lead: previous.lead, body: previous.body };
-    const raw = await this.ai.complete(rules, { format, reports, previous: prior }, reserve);
+    const raw = await this.ai.complete(rules, { format, reports, previous: prior }, operation, reserve);
     const copy = validateCopy(raw, reports, format, score, high);
     if (copy.held) return copy;
     const cited = copy.indexes.map(index => items[index]);

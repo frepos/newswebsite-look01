@@ -98,3 +98,11 @@ For a reference, replace the string input with a single user message. Use the ac
 On 2026-12-21, both renderers returned a 1672 × 941 PNG via SSE with this input shape and high quality requested. The comparison used the bundled Tehran skyline and the same housing subject, with about 110 seconds for Sunburst and 113 seconds for Flare. Sunburst framed the construction site more clearly in this pair. Results vary by subject. The test verifies accepted input and completed output, without assuming the server honors every quality hint.
 
 The backend retries an image input rejected with HTTP 400, 413, 415 or 422 using the text brief. Recoverable transport or model failures can try the alternate renderer. The status includes the successful model, method and internal reference metadata. Keep credentials, uploaded data URLs and response payloads out of logs.
+
+## News AI usage estimates
+
+Open `/adminpanel/news?view=ai-usage` for News requests, reported tokens, completed work, and estimated spend. The report starts recording when the updated API is deployed. Apply the additive `20261227010000_news_ai_usage` migration first.
+
+Set the optional `NEWS_AI_RATES_USD` variable in the API's private environment. Use a JSON object keyed by provider model ID. Text models accept `inputPerMillion` and `outputPerMillion` rates in USD. Image model entries can set `perImage.medium` and `perImage.high` in USD for the requested quality. Use your provider's rates for the configured aliases. Rates are read at API startup and each attempt keeps the estimate calculated at the time.
+
+The estimate charges reported input and output tokens at those base rates. When configured, it adds the image rate for each successfully returned image. Missing rates or token counts leave that part of the cost unknown. Bills may also reflect discounts, other fees, or work a provider performed without returning usage.

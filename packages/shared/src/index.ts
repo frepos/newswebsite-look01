@@ -1,6 +1,6 @@
 export type NewsMode = 'live' | 'demo';
 export type SourceKind = 'LOCAL' | 'SOCIAL' | 'INTERNATIONAL' | 'DISCOVERY' | 'WORLD' | 'TRENDS' | 'MANUAL';
-export type NewsTab = 'feed' | 'events' | 'breaking' | 'unread' | 'bookmarks' | 'intel' | 'world' | 'discovery' | 'watches' | 'saved' | 'sources' | 'groups' | 'generate' | 'drafts' | 'desk';
+export type NewsTab = 'feed' | 'events' | 'breaking' | 'unread' | 'bookmarks' | 'intel' | 'world' | 'discovery' | 'watches' | 'saved' | 'sources' | 'groups' | 'generate' | 'drafts' | 'desk' | 'ai-usage';
 
 export interface EndpointStatus {
   id: string;
@@ -127,3 +127,5 @@ export interface ArchiveEntry extends DraftText {
   id: string; updatedAt: string; sources: Report[]; revision: string | null;
 }
 export interface ArchivePage { items: ArchiveEntry[]; next: string | null }
+
+export type * from './ai-usage';

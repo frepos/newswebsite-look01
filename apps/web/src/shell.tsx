@@ -8,6 +8,7 @@ import { ManualModal, NewsWorkspace } from './workspace';
 import { SourceNavigation } from './source-navigation';
 const NewsMaker = lazy(() => import('./news-maker'));
 const EditorialDesk = lazy(() => import('./desk'));
+const AiUsage = lazy(() => import('./ai-usage'));
 const Archive = lazy(() => import('./news-maker').then(m => ({ default: m.Archive })));
 const IntelWorkspace = lazy(() => import('./views').then(module => ({ default: module.IntelWorkspace })));
 const Management = lazy(() => import('./views').then(module => ({ default: module.Management })));
@@ -24,11 +25,11 @@ const modules = [
   { id: 'assets', label: 'آرشیو رسانه', icon: FolderOpen },
   { id: 'settings', label: 'تنظیمات', icon: Settings },
 ];
-const possibleViews: NewsTab[] = ['feed', 'events', 'breaking', 'unread', 'bookmarks', 'intel', 'world', 'discovery', 'watches', 'saved', 'sources', 'groups', 'generate', 'drafts', 'desk'];
+const possibleViews: NewsTab[] = ['feed', 'events', 'breaking', 'unread', 'bookmarks', 'intel', 'world', 'discovery', 'watches', 'saved', 'sources', 'groups', 'generate', 'drafts', 'desk', 'ai-usage'];
 const viewLabels: Record<NewsTab, string> = {
   feed: 'اخبار روز', events: 'رویدادها', breaking: 'اخبار فوری', unread: 'خوانده‌نشده‌ها', bookmarks: 'ذخیره‌شده‌ها',
   intel: 'رصد هوشمند', world: 'نمای جهان', discovery: 'ایران در جهان', watches: 'تحت نظر', saved: 'جستجوهای ذخیره‌شده',
-  sources: 'مدیریت منابع', groups: 'گروه‌های منابع', generate: 'نگارش هوشمند', drafts: 'اخبار تولیدشده', desk: 'میز خبر خودکار',
+  sources: 'مدیریت منابع', groups: 'گروه‌های منابع', generate: 'نگارش هوشمند', drafts: 'اخبار تولیدشده', desk: 'میز خبر خودکار', 'ai-usage': 'مصرف هوش مصنوعی',
 };
 
 function Header({ module, view, go, search }: { module: string; view: NewsTab; go: Navigate; search: WorkspaceSearch }) {
@@ -179,6 +180,7 @@ export function Newsroom({ module, search, go }: { module: string; search: Works
               {navLink('bookmarks', Bookmark, status.data?.counts.bookmarks)}
               {navLink('drafts', FilePenLine)}
               {navLink('desk', Radio)}
+              {navLink('ai-usage', Activity)}
             </div>
           </div>
           <div className="wire-options">
@@ -196,7 +198,7 @@ export function Newsroom({ module, search, go }: { module: string; search: Works
           {module === 'news' && preferences.navCollapsed && <IconButton className="expand-nav" label="بازکردن ناوبری اخبار" onClick={() => changePreferences({ navCollapsed: false })}><PanelRightOpen size={20} /></IconButton>}
           {module === 'news' && <IconButton className="expand-nav expand-mobile-nav" label="منوی میز خبر" onClick={() => setMobileNav(value => !value)}><PanelRightOpen size={18} /></IconButton>}
           <Suspense fallback={<Waiting />}>
-          {module === 'news' && (view === 'desk' ? <EditorialDesk /> : view === 'intel'
+          {module === 'news' && (view === 'desk' ? <EditorialDesk /> : view === 'ai-usage' ? <AiUsage /> : view === 'intel'
             ? <IntelWorkspace onNews={onNews} />
             : view === 'world' || view === 'discovery'
               ? <WorldWorkspace key={view} view={view} search={search} onNews={onNews} />

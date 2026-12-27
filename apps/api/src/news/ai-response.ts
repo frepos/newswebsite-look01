@@ -17,6 +17,30 @@ interface CompletionChoice {
 const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : {};
 
+export interface ProviderUsage {
+  reportedModel?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+}
+
+type ObserveUsage = (usage: ProviderUsage) => void;
+
+export function providerUsage(value: unknown): ProviderUsage {
+  const { model, usage } = record(value);
+  const counts = record(usage);
+  const tokenCount = (value: unknown) => typeof value === 'number' &&
+    Number.isInteger(value) && value >= 0 && value <= 2147483647 ? value : undefined;
+  const inputTokens = tokenCount(counts.input_tokens) ?? tokenCount(counts.prompt_tokens);
+  const outputTokens = tokenCount(counts.output_tokens) ?? tokenCount(counts.completion_tokens);
+  const totalTokens = tokenCount(counts.total_tokens) ?? (
+    inputTokens !== undefined && outputTokens !== undefined ? tokenCount(inputTokens + outputTokens) : undefined
+  );
+  const reportedModel = typeof model === 'string' && /^[a-z0-9_.:/-]{1,160}$/i.test(model) ? model : undefined;
+  return Object.fromEntries(Object.entries({ reportedModel, inputTokens, outputTokens, totalTokens })
+    .filter(([, value]) => value !== undefined));
+}
+
 function firstChoice(value: unknown): CompletionChoice | undefined {
   const { choices, error } = record(value);
   if (error) throw new AIResponseError('provider-error');
@@ -119,9 +143,11 @@ function completedImage(value: unknown, earlier?: Buffer<ArrayBuffer>): Buffer<A
   throw new AIResponseError('empty');
 }
 
-export async function readAIImage(response: ProviderResponse): Promise<Buffer<ArrayBuffer>> {
+export async function readAIImage(response: ProviderResponse, observe?: ObserveUsage): Promise<Buffer<ArrayBuffer>> {
   if (!response.headers.get('content-type')?.toLowerCase().includes('text/event-stream')) {
-    return completedImage(await response.json());
+    const data = await response.json();
+    observe?.(providerUsage(data));
+    return completedImage(data);
   }
   if (!response.body) throw new AIResponseError('empty');
   // Flare can deliver the only copy of the PNG before an empty completion.
@@ -131,6 +157,9 @@ export async function readAIImage(response: ProviderResponse): Promise<Buffer<Ar
     if (event.data.trim() === '[DONE]') break;
     const data = parseEvent(event.data);
     const name = data.type ?? event.name;
+    if (name === 'response.completed' || name === 'response.incomplete' || name === 'response.failed') {
+      observe?.(providerUsage(data.response));
+    }
     if (name === 'response.failed' || name === 'error' || data.error) throw new AIResponseError('provider-error');
     if (name === 'response.incomplete') throw new AIResponseError('incomplete');
     if (name === 'response.output_item.done') earlier ??= pngResult(data.item);
@@ -142,6 +171,7 @@ export async function readAIImage(response: ProviderResponse): Promise<Buffer<Ar
 export async function readAIText(
   response: ProviderResponse,
   protocol: AIProtocol,
+  observe?: ObserveUsage,
 ): Promise<string> {
   const type = response.headers.get('content-type')?.toLowerCase() ?? '';
   if (!type.includes('text/event-stream')) {
@@ -151,6 +181,7 @@ export async function readAIText(
       if (!(error instanceof SyntaxError)) throw error;
       throw new AIResponseError('invalid');
     }
+    observe?.(providerUsage(data));
     return requireText(protocol === 'responses' ? responsesOutput(data) : firstChoice(data)?.message?.content);
   }
 
@@ -162,10 +193,14 @@ export async function readAIText(
     const data = parseEvent(event.data);
     if (protocol === 'responses') {
       const name = typeof data.type === 'string' ? data.type : event.name;
+      if (name === 'response.completed' || name === 'response.incomplete' || name === 'response.failed') {
+        observe?.(providerUsage(data.response));
+      }
       if (name === 'response.completed') return requireText(responsesOutput(data.response));
       if (name === 'response.incomplete') throw new AIResponseError('incomplete');
       if (name === 'response.failed' || name === 'error' || data.error) throw new AIResponseError('provider-error');
     } else {
+      observe?.(providerUsage(data));
       const choice = firstChoice(data);
       const text = choice?.delta?.content ?? choice?.message?.content;
       if (typeof text === 'string') chunks.push(text);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { AIProvider } from '../apps/api/src/news/ai-provider';
+import { NewsAiUsage, type AiOperation } from '../apps/api/src/news/ai-usage';
 import { AutoPublisher } from '../apps/api/src/news/autopublish';
 import { Database, bootstrapCatalog, mode } from '../apps/api/src/news/database';
 import { EditorialStore, controlId, usage } from '../apps/api/src/news/editorial-store';
@@ -20,7 +21,7 @@ let fail = false;
 let revision = false;
 class FixtureProvider extends AIProvider {
   get configured() { return true; }
-  async complete(_instructions: string, payload: { reports: SourceInput[]; format: string }, reserve?: () => Promise<void>) {
+  async complete(_instructions: string, payload: { reports: SourceInput[]; format: string }, _operation: AiOperation, reserve?: () => Promise<void>) {
     await reserve!();
     if (fail) throw new ServiceUnavailableException('fixture outage');
     const report = payload.reports[0];
@@ -33,7 +34,7 @@ class FixtureProvider extends AIProvider {
     });
   }
 }
-const provider = new FixtureProvider();
+const provider = new FixtureProvider(new NewsAiUsage(db));
 const worker = () => new AutoPublisher(store, provider, new EditorialWriter(provider));
 const desk = new DeskController(store, provider);
 const site = new SiteController(db, store);

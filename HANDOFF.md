@@ -13,6 +13,8 @@ Last reviewed 2026-12-27. See [AGENTS.md](AGENTS.md) for the repository workflow
 - The desk evaluates every five minutes. Iran allows 80 stories/day, 8/hour and 160 calls/day. World allows 50/day, 5/hour and 100 calls/day. See [README.md](README.md) for controls and manual takeover.
 - Typecheck, production build, 19 unit tests, 13 Chrome tests and PostgreSQL integration passed. Rehearsed the migration with 4,045 reports and 15 published stories before upgrading development. At 12:43 Tehran, 21 stories were visible. Review .review/desk-24h.json after 2026-12-28 11:49:30 Tehran for publication volume and quality signals.
 
+- News AI usage at `/adminpanel/news?view=ai-usage` tracks provider attempts and completed work. The additive migration passed on a seeded demo schema. Set provider-specific `NEWS_AI_RATES_USD` on the server for estimates. See [the provider guide](ai-llm-howto.md#news-ai-usage-estimates). The live schema has not been migrated for this feature. The full working tree passed typecheck and build. The feature-only checkout passed the browser suite and still has the baseline `ipaddr.js` type error in `public-media.ts`.
+
 ## Open gaps and next review
 
 | ID | Gap and impact | Status | Evidence or next action |

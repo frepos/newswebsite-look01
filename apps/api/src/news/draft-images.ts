@@ -3,6 +3,7 @@ import { ConflictException, HttpException, Injectable, Logger, NotFoundException
 import type { DraftText, LeadImage, ImageOptions, ImageProvenance } from '../../../../packages/shared/src';
 import { PhotoReferences } from './photo-references';
 import { AIProvider } from './ai-provider';
+import { aiOperation } from './ai-usage';
 import { Database, mode, reviewer } from './database';
 import { NewsService } from './news.service';
 
@@ -70,6 +71,8 @@ export class DraftImages {
 
   launch(draftId: string, job: ReturnType<typeof imageJob>, content: DraftText, ids: string[], options: ImageOptions) {
     const where = { draftId, jobId: job.jobId };
+    const target = { kind: 'draft', id: draftId } as const;
+    const operation = aiOperation('image-render', target);
     // Every write checks the job ID so a removed or superseded image cannot reappear.
     const run = async () => {
       const preferences = await this.news.preferences();
@@ -84,15 +87,17 @@ export class DraftImages {
           'Choose a subject for a ' + style + ' illustration. ') +
         'Avoid invented events, recognizable people, text and logos. Return only the English brief.',
         { headline: content.headline, lead: content.lead, body: content.body.slice(0, 2500) },
+        { ...operation, task: 'image-brief' },
       )).trim().slice(0, 2000);
       const active = await this.db.draftImage.updateMany({ where, data: { prompt } });
       if (!active.count) return;
-      const { usedPhoto, ...rendered } = await this.provider.render(prompt, style, model, quality, photo?.data);
+      const { usedPhoto, ...rendered } = await this.provider.render(prompt, style, model, quality, operation, photo?.data);
       const provenance = { reference: photo?.reference ?? null, style, quality, prompt,
         method: usedPhoto ? 'reference' : choice === 'none' ? 'text' : 'fallback' };
-      await this.db.draftImage.updateMany({
+      const saved = await this.db.draftImage.updateMany({
         where, data: { ...rendered, provenance, revision: job.jobId, jobId: null, caption: '', alt: '' },
       });
+      if (saved.count) await this.provider.recordWork(operation, 'image', target);
     };
     void run().catch(async error => {
       const message = error instanceof HttpException ? error.message : 'تولید تصویر ممکن نشد. دوباره تلاش کنید.';

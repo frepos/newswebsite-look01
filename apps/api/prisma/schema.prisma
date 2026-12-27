@@ -271,3 +271,37 @@ model EditorialControl {
   problem      String?
   checkedAt    DateTime?
 }
+
+model NewsAiAttempt {
+  id             String   @id @default(cuid())
+  mode           String
+  operationId    String
+  task           String
+  startedAt      DateTime @default(now())
+  outcome        String   @default("pending")
+  httpStatus     Int?
+  protocol       String
+  requestedModel String
+  reportedModel  String?
+  imageModel     String?
+  targetKind     String?
+  targetId       String?
+  inputTokens    Int?
+  outputTokens   Int?
+  totalTokens    Int?
+  estimatedUsd   Decimal? @db.Decimal(20, 10)
+  pricing        String   @default("unknown")
+
+  @@index([mode, startedAt, id])
+}
+
+model NewsAiWork {
+  operationId String   @id
+  mode        String
+  kind        String
+  targetKind  String
+  targetId    String
+  completedAt DateTime @default(now())
+
+  @@index([mode, completedAt])
+}
