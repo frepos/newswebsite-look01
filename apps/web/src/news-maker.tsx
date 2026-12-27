@@ -69,7 +69,6 @@ export function Archive() {
 export default function NewsMaker({ session, visible, sync }: { session: Composition; visible: boolean; sync: (draft?: string) => void }) {
   const minimize = useWorkspace(state => state.minimize);
   const closeMaker = useWorkspace(state => state.closeMaker);
-  const notify = useWorkspace(state => state.notify);
   const [saved, setSaved] = useState<Draft>();
   const [value, setValue] = useState<DraftText>(blank);
   const [ids, setIds] = useState(session.ids);

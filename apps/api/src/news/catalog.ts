@@ -2,7 +2,6 @@ import type { SourceKind } from '../../../../packages/shared/src';
 
 const google = (query: string) => 'https://news.google.com/rss/search?q=' + encodeURIComponent(query) + '&hl=en-US&gl=US&ceid=US:en';
 export const iranQuery = 'Iran OR Iranian OR Tehran OR Hormuz OR ایران OR تهران OR هرمز';
-export const regions = ['IR', 'US', 'GB', 'AE'] as const;
 export const worldRegions = ['US', 'GB', 'AE'] as const;
 export const defaultKeywords = ['Iran', 'Iranian', 'Iranians', 'Tehran', 'Teheran', 'Hormuz', 'Hormoz', 'ایران', 'ایرانی', 'ایرانیان', 'تهران', 'هرمز', 'تنگه هرمز'];
 

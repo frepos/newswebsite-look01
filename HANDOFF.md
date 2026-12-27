@@ -1,18 +1,17 @@
 # Newsroom handoff
 
-Last reviewed 2026-12-26. See [AGENTS.md](AGENTS.md) for the repository workflow, [CHANGELOG.md](CHANGELOG.md) for dated work, and [README.md](README.md) for setup and tests.
+Last reviewed 2026-12-27. See [AGENTS.md](AGENTS.md) for the repository workflow, [CHANGELOG.md](CHANGELOG.md) for dated work, and [README.md](README.md) for setup and tests.
 
 ## Checkout and publication
 
-- `main` tracks `origin/main`. At the start of this review, the working tree was clean at `66aa1c4`, one commit ahead of the local upstream ref at `bb43bc1`. Use Git to refresh both refs before relying on this snapshot.
-- Workflow checkpoint `v0-1.1.1-adopt-newsroom-workflow`. Publication requires explicit authorization. Remote publication and deployed versions were outside this review.
+- `main` tracks `origin/main`. Cleanup checkpoint `v0-1.1.2-remove-unused-code` started at `4c7fd4c`, two commits ahead of the local upstream ref. Publication requires explicit authorization.
 
 ## Current capabilities and evidence
 
 - The public homepage is `/`, and article links use `/اخبار-اقتصادی/<slug>`. The internal workspace starts at `/adminpanel` and redirects to `/adminpanel/news`. News and Settings are the working modules in the Persian RTL shell. The admin uses a shared reviewer on a trusted network.
 - Editors can monitor sources, write or generate drafts, add lead images, and publish saved drafts. The public site renders `skin00`, `skin01`, and `skin02`, selectable in Settings. `skin01` is the fallback. The site API serves categories, settings, and published articles under `/api/v1/site`.
 - The scheduled publisher uses the configured AI provider to rewrite or translate collected reports. Current daily caps are 20 stories for Iran and 10 for World.
-- Routes, skin registration, and publisher configuration were checked in source on 2026-12-26. Browser behavior, live provider execution, database migration state, and deployment remain unverified for this checkout.
+- On 2026-12-27, typecheck, all 16 backend tests and the production build passed before and after cleanup. Chrome with fixture API responses verified homepage-to-article navigation on all three skins, the newsroom, draft archive and settings. Database-backed publishing, migrations and deployment still need verification.
 
 ## Open gaps and next review
 

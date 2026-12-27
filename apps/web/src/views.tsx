@@ -1,7 +1,7 @@
 import { SkinCard } from './publish';
 import { Activity, ArrowLeft, ArrowUpLeft, Bell, Bookmark, Database, Globe2, Image, Newspaper, Plus, Radio, RefreshCw, Settings, Sparkles, TrendingUp, Trash2, Zap } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import type { Draft, DraftText, Intel, IntelRow, NewsSource, NewsTab, Preferences, Report, ReportDetail, ReportPage, SavedSearch, SourceGroup, Trend, Watch } from '@newsroom/shared';
+import type { Intel, IntelRow, NewsSource, NewsTab, Preferences, Report, ReportDetail, ReportPage, SavedSearch, SourceGroup, Watch } from '@newsroom/shared';
 import { useNewsMutation, useNewsQuery, useStatus, withQuery } from './api';
 import { Button, datetime, Empty, Failure, IconButton, labelKind, labelRegion, Modal, number, Select, useWorkspace, Waiting } from './core';
 import type { WorkspaceSearch } from './main';
