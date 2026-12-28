@@ -29,7 +29,7 @@ const possibleViews: NewsTab[] = ['feed', 'events', 'breaking', 'unread', 'bookm
 const viewLabels: Record<NewsTab, string> = {
   feed: 'اخبار روز', events: 'رویدادها', breaking: 'اخبار فوری', unread: 'خوانده‌نشده‌ها', bookmarks: 'ذخیره‌شده‌ها',
   intel: 'رصد هوشمند', world: 'نمای جهان', discovery: 'ایران در جهان', watches: 'تحت نظر', saved: 'جستجوهای ذخیره‌شده',
-  sources: 'مدیریت منابع', groups: 'گروه‌های منابع', generate: 'نگارش هوشمند', drafts: 'اخبار تولیدشده', desk: 'میز خبر خودکار', 'ai-usage': 'مصرف هوش مصنوعی',
+  sources: 'مدیریت منابع', groups: 'گروه‌های منابع', generate: 'نگارش هوشمند', drafts: 'اخبار تولیدشده', desk: 'پنل سردبیری', 'ai-usage': 'مصرف هوش مصنوعی',
 };
 
 function Header({ module, view, go, search }: { module: string; view: NewsTab; go: Navigate; search: WorkspaceSearch }) {

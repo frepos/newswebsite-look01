@@ -70,7 +70,7 @@ export default function EditorialDesk() {
   if (!desk) return <Failure error={query.error!} retry={query.refetch} />;
   return <div className="page-scroll"><div className="wide-page desk">
     <header className="page-heading">
-      <div><h1>میز خبر خودکار</h1>
+      <div><h1>پنل سردبیری</h1>
         <small>{paused ? 'انتشار متوقف است' : 'انتشار فعال است'} · {desk.configured ? 'هوش مصنوعی پیکربندی شده' : 'تنظیمات هوش مصنوعی ناقص است'}
           {desk.control?.checkedAt && ' · آخرین بررسی ' + datetime(desk.control.checkedAt)}</small>
       </div>

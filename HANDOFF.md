@@ -8,6 +8,8 @@ Last reviewed 2026-12-27. See [AGENTS.md](AGENTS.md) for the repository workflow
 
 ## Current capabilities and evidence
 
+- The editorial desk is labeled «پنل سردبیری» in the heading, breadcrumb, and sidebar. Story actions align to the left edge of their rows. Verified in live Chrome at desktop and narrow widths.
+
 - The public homepage is `/`, and article links use `/اخبار-اقتصادی/<slug>`. The internal workspace starts at `/adminpanel` and redirects to `/adminpanel/news`. News and Settings are the working modules in the Persian RTL shell. The admin uses a shared reviewer on a trusted network.
 - Editors can monitor sources, write or generate drafts, add lead images, and publish saved drafts. The public site renders `skin00`, `skin01`, and `skin02`, selectable in Settings. `skin01` is the fallback. The site API serves categories, settings, and published articles under `/api/v1/site`.
 - The desk evaluates every five minutes. Iran allows 80 stories/day, 8/hour and 160 calls/day. World allows 50/day, 5/hour and 100 calls/day. See [README.md](README.md) for controls and manual takeover.
