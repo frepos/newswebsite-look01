@@ -50,7 +50,7 @@ export function HealthDetails({ source }: { source: NewsSource }) {
 export function SourceNavigation({ sources, search, open }: {
   sources: NewsSource[]; search: WorkspaceSearch; open: (filters: WorkspaceSearch) => void;
 }) {
-  const [closed, setClosed] = useState<string[]>([]);
+  const [closed, setClosed] = useState(() => categories.map(({ kind }) => kind));
   const [hover, setHover] = useState<{ id: string; left: number; top: number }>();
   const hovered = sources.find(s => s.id === hover?.id);
   return <>

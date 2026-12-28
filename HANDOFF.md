@@ -8,6 +8,8 @@ Last reviewed 2026-12-27. See [AGENTS.md](AGENTS.md) for the repository workflow
 
 ## Current capabilities and evidence
 
+- The three News sidebar source groups start collapsed on page load and can be expanded independently. Verified in live Chrome.
+
 - The editorial desk is labeled «پنل سردبیری» in the heading, breadcrumb, and sidebar. Story actions align to the left edge of their rows. Verified in live Chrome at desktop and narrow widths.
 
 - The public homepage is `/`, and article links use `/اخبار-اقتصادی/<slug>`. The internal workspace starts at `/adminpanel` and redirects to `/adminpanel/news`. News and Settings are the working modules in the Persian RTL shell. The admin uses a shared reviewer on a trusted network.

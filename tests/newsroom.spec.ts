@@ -239,6 +239,10 @@ test('keyboard shortcuts and responsive navigation preserve access to the reader
 
 test('source navigation, filtered coverage and Telegram timeline', async ({ page, request }) => {
   await page.goto('/adminpanel/news');
+  const groupToggles = page.locator('.wire-caption button[aria-expanded]');
+  await expect(page.locator('.wire-caption button[aria-expanded="false"]')).toHaveCount(3);
+  await expect(page.locator('.wire-source')).toHaveCount(0);
+  for (const toggle of await groupToggles.all()) await toggle.click();
   await expect(page.locator('.wire-source')).toHaveCount(17);
   await page.getByRole('button', { name: 'Reuters', exact: true }).click();
   await expect(page.locator('.feed-item')).toHaveCount(1);
