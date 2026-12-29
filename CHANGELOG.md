@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-29 17:00 Tehran. Elapsed time about 2 minutes. Started at `e27ef0b`. Added a floating save bar for pending website settings. Typecheck, 35 unit tests, build and both Chrome settings tests passed. Next step is publication when authorized.
+
 - 2026-12-29 16:54 Tehran. Elapsed time about 3 minutes. Started at `e18a0a1`. Added compact news bars from the fourth story in the default skin. Verified both layouts in Chrome, typecheck, 35 tests, and the build. Next step is publication when authorized.
 
 - 2026-12-29 15:58 Tehran. Elapsed time about 10 minutes. Started at `5b94b9f` and verified its publication on GitHub. Added live editorial monitoring, prioritized initial captures, held coverage rejections after attempted correction, and excluded the ISNA site logo from article photos. The sampled captures reached 20/20 IRNA, 19/20 ISNA, and 20/20 Tasnim. Typecheck, 35 tests, and build passed. Recorded the editorial audit in the handoff.

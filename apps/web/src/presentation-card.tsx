@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpLeft, CircleAlert, Image, LayoutTemplate, Newspaper, Sparkles, Type } from 'lucide-react';
 import { articleFormats, defaultPresentation, siteFonts, siteLayouts, type Presentation, type PresentationSettings } from '@newsroom/shared';
 import { api, useNewsQuery } from './api';
-import { Button, Failure, Modal, Select, Waiting } from './core';
+import { Button, Failure, Modal, Select, useWorkspace, Waiting } from './core';
 import { useSiteFont } from './site-typography';
 import './presentation-card.css';
 
@@ -47,7 +47,8 @@ export function PresentationCard() {
   const settings = useNewsQuery<PresentationSettings>('/presentation');
   const [edits, setEdits] = useState<Partial<Presentation>>({});
   const [confirm, setConfirm] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const notify = useWorkspace(state => state.notify);
+  const lastEdited = useRef<HTMLElement | null>(null);
   const actions = useRef<HTMLDivElement>(null);
   const current = settings.data ?? defaultPresentation;
   const selected: Presentation = { ...current, ...edits };
@@ -61,16 +62,15 @@ export function PresentationCard() {
     onSuccess: data => {
       client.setQueryData(['news', '/presentation'], data);
       setEdits({});
-      setSaved(true);
+      notify('تغییرات ثبت شد.');
       setConfirm(false);
-      requestAnimationFrame(() => actions.current?.focus());
+      requestAnimationFrame(() => lastEdited.current?.focus({ preventScroll: true }));
       void client.invalidateQueries({ queryKey: ['site'] });
       void client.invalidateQueries({ queryKey: ['news'] });
     },
   });
 
   function set<K extends keyof Presentation>(key: K, value: Presentation[K]) {
-    setSaved(false);
     setEdits(previous => {
       const next = { ...previous };
       if (value === current[key]) delete next[key];
@@ -113,7 +113,8 @@ export function PresentationCard() {
       <a className="presentation-site-link" href="/" target="_blank" rel="noreferrer">دیدن وب‌سایت <ArrowUpLeft size={16} /></a>
     </header>
 
-    <fieldset className="presentation-body" disabled={save.isPending}>
+    <fieldset className="presentation-body" disabled={save.isPending}
+      onChangeCapture={event => { lastEdited.current = event.target as HTMLElement; }}>
       <section className="presentation-section" aria-labelledby="layout-title">
         <header className="presentation-section-heading">
           <LayoutTemplate size={21} />
@@ -201,13 +202,17 @@ export function PresentationCard() {
       </section>
     </fieldset>
 
-    <div className="presentation-footer" ref={actions} tabIndex={-1}>
+    {canSave && <div className="presentation-footer" ref={actions}>
       <div className="presentation-actions">
-        <Button variant="primary" disabled={!canSave || save.isPending} onClick={() => { save.reset(); setConfirm(true); }}>ثبت تغییرات</Button>
-        {canSave && <Button disabled={save.isPending} onClick={() => { setEdits({}); save.reset(); }}>انصراف از تغییرات</Button>}
+        <Button variant="primary" disabled={save.isPending} onClick={() => { save.reset(); setConfirm(true); }}>ثبت تغییرات</Button>
+        <Button disabled={save.isPending} onClick={() => {
+          setEdits({});
+          save.reset();
+          lastEdited.current?.focus({ preventScroll: true });
+        }}>انصراف از تغییرات</Button>
       </div>
-      <p role="status">{saved ? 'تغییرات ثبت شد.' : canSave ? 'تغییرات ثبت‌نشده دارید.' : 'تنظیمات ثبت‌شده در سایت فعال‌اند.'}</p>
-    </div>
+      <p role="status">تغییرات ثبت‌نشده دارید.</p>
+    </div>}
 
     <Modal open={confirm} onOpenChange={open => { if (!open) closeConfirmation(); }}
       title="تأیید تغییرات وب‌سایت"

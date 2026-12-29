@@ -2,6 +2,10 @@
 
 Last reviewed 2026-12-29. See [AGENTS.md](AGENTS.md) for the repository workflow, [CHANGELOG.md](CHANGELOG.md) for dated work, and [README.md](README.md) for setup and tests.
 
+## Website settings
+
+The [settings panel](http://localhost/adminpanel/settings) shows floating save and discard actions while website settings have pending edits. Saving opens the existing confirmation dialog. Chrome checks at 1440px and 390px verified visibility. Browser-intercepted writes verified retry, success and cancellation without changing live settings. Local version `v0-3.1.2-floating-save-bar` awaits publication authorization.
+
 ## Default skin
 
 `skin01` keeps the first three cards and displays later stories in compact bars with 4px gaps. Chrome verified the live homepage and Iran category at 1440px and 390px, including pagination, article links, long headlines, and the missing-image fallback. Typecheck, all 35 tests, and the build passed. The build reported the existing bundle-size warning. The change is available on localhost and awaits publication authorization.

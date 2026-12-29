@@ -1,6 +1,6 @@
 .card.presentation-card { overflow: visible; }
 .presentation-card h2, .presentation-card h3, .presentation-card h4 { color: var(--ink-deep); }
-.presentation-header, .presentation-section, .presentation-footer { padding: 22px clamp(16px, 3vw, 32px); }
+.presentation-header, .presentation-section { padding: 22px clamp(16px, 3vw, 32px); }
 .presentation-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; }
 .presentation-context { color: var(--primary-dark); font-size: 12px; font-weight: 750; }
 .presentation-header h2 { font-size: clamp(19px, 2vw, 25px); font-weight: 800; margin-block: 4px; }
@@ -81,10 +81,24 @@
 .presentation-models { grid-column: 1 / -1; }
 .presentation-models > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .presentation-footer {
-  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-  border-block-start: 1px solid var(--border); background: var(--canvas); border-radius: 0 0 10px 10px;
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 4;
+  display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 6px 20px;
+  width: fit-content; max-width: calc(100% - 16px); margin: 0 auto 12px; padding: 10px 14px;
+  background: white; border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 6px 24px #1d315124, 0 1px 4px #1d315110;
 }
-.presentation-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.presentation-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.presentation-actions .button { min-height: 40px; }
+.presentation-footer p { margin: 0; font-size: 13px; }
+.presentation-body :is(input, select) { scroll-margin-block-end: 120px; }
+@media (prefers-reduced-motion: no-preference) {
+  .presentation-footer { animation: presentation-rise 160ms ease-out; }
+}
+@keyframes presentation-rise {
+  from { transform: translateY(8px); opacity: 0; }
+}
 .presentation-confirmation { display: grid; gap: 12px; }
 .presentation-confirmation table { border-collapse: collapse; width: 100%; text-align: start; font-size: 13px; }
 .presentation-confirmation th, .presentation-confirmation td {

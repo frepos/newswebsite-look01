@@ -33,10 +33,11 @@ test('reviews independent settings before saving and keeps changes after a faile
   const format = page.getByRole('combobox', { name: 'قالب تولید خبر' });
   const save = page.getByRole('button', { name: 'ثبت تغییرات', exact: true });
   const confirm = page.getByRole('dialog', { name: 'تأیید تغییرات وب‌سایت' });
-  await expect(save).toBeDisabled();
+  await expect(save).toBeHidden();
   await expect(font).toHaveValue(live.font);
   await expect(font.locator('option')).toHaveText(['فونت پیش فرض', 'فونت همشهری', 'فونت ایسنا', 'فونت تسنیم']);
   await font.selectOption(nextFont);
+  await expect(save).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.presentation-font-preview')).toHaveAttribute('data-site-font', nextFont);
   await automatic.click();
   await expect(openingCredit).toBeChecked({ checked: live.openingCredit });
@@ -58,13 +59,13 @@ test('reviews independent settings before saving and keeps changes after a faile
   await apply.click();
   await expect(confirm).toBeHidden();
   await expect(page.getByText('تغییرات ثبت شد.')).toBeVisible();
-  await expect(save).toBeDisabled();
+  await expect(save).toBeHidden();
   expect(attempts).toBe(2);
 
   await format.selectOption(live.articleFormat);
   await page.getByRole('button', { name: 'انصراف از تغییرات' }).click();
   await expect(format).toHaveValue(nextFormat);
-  await expect(save).toBeDisabled();
+  await expect(save).toBeHidden();
   expect(await (await request.get(endpoint)).json()).toEqual(live);
 });
 
@@ -73,6 +74,8 @@ test('presentation controls fit a narrow viewport', async ({ page }) => {
   await page.goto('/adminpanel/settings');
   const card = page.getByRole('region', { name: 'مجموعهٔ نمایش وب‌سایت' });
   await expect(card.getByRole('radiogroup')).toBeVisible();
+  await card.locator('input[name="site-skin"]:not(:checked)').first().check();
+  await expect(card.getByRole('button', { name: 'ثبت تغییرات', exact: true })).toBeInViewport({ ratio: 1 });
   await expect.poll(() => card.locator('.presentation-layout img').evaluateAll(images =>
     images.length === 3 && images.every(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
   expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
