@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AIResponseError, readAIImage, readAIText, type ProviderUsage } from './ai-response';
+import { AIResponseError, readAIImage, readAIText, readResponsesImage, type ProviderUsage } from './ai-response';
 
 const headers = { 'Content-Type': 'text/event-stream; charset=utf-8' };
 const sse = (events: string[]) => new Response(events.join('\r\n\r\n') + '\r\n\r\n', { headers });
@@ -98,4 +98,18 @@ test('observes usage reported in a failed image response', async () => {
     error: { code: 'invalid_request' }, usage: { input_tokens: 0, output_tokens: -1 },
   }), observed => { usage = observed; }), { issue: 'provider-error' });
   assert.deepEqual(usage, { inputTokens: 0 });
+});
+
+test('reads Responses image JSON and preserves an early PNG when the stream completes empty', async () => {
+  const item = { type: 'image_generation_call', result: png };
+  const response = { status: 'completed', output: [item] };
+  assert.equal((await readResponsesImage(Response.json(response))).toString('base64'), png);
+  const stream = sse([
+    event('response.output_item.done', { item }),
+    event('response.completed', { response: { status: 'completed', output: [] } }),
+  ]);
+  assert.equal((await readResponsesImage(stream)).toString('base64'), png);
+  await assert.rejects(readResponsesImage(sse([
+    event('response.output_item.done', { item }),
+  ])), { issue: 'incomplete' });
 });

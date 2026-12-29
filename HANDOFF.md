@@ -2,6 +2,10 @@
 
 Last reviewed 2026-12-29. See [AGENTS.md](AGENTS.md) for the repository workflow, [CHANGELOG.md](CHANGELOG.md) for dated work, and [README.md](README.md) for setup and tests.
 
+## Local image-render recovery
+
+The localhost News editor retries HTTP 403 and 502 from the direct Images API through the configured provider's Responses image tool with Astra and Sunburst. A synthetic live render reproduced HTTP 403 on Images and returned a valid PNG through Responses. The local API health check passed. The draft from the screenshot still awaits an editor retry.
+
 ## Checkout and publication
 
 - The verified newsroom baseline is `v0-3.0.0-correct-newsroom-baseline`. The user authorized publication of `main` and the matching tag to its upstream, `origin`.

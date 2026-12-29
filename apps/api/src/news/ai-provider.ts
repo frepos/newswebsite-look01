@@ -4,7 +4,7 @@ import {
 } from '@nestjs/common';
 import { EnvHttpProxyAgent, fetch, FormData } from 'undici';
 import { leadImageModel, leadImageQuality, newsroomTextModel, type AiTarget, type AiWorkKind, type ImagePreferences } from '../../../../packages/shared/src';
-import { AIResponseError, readAIText, readAIImage, type AIProtocol } from './ai-response';
+import { AIResponseError, readAIText, readAIImage, readResponsesImage, type AIProtocol } from './ai-response';
 
 import { NewsAiUsage, type AiOperation } from './ai-usage';
 import { imagePrompt, promptText, type PromptRequest } from './prompt-library';
@@ -122,6 +122,7 @@ export class AIProvider {
     if (!this.configured) throw new ServiceUnavailableException('اتصال هوش مصنوعی را بررسی کنید.');
     const base = this.providerBase();
     const sections = await this.prompts.overrides('image');
+    let directStatus: number | undefined;
     const send = (image?: Buffer) => this.usage.attempt({
       operation, protocol: 'images', model: leadImageModel, image: { model: leadImageModel, quality: leadImageQuality },
     }, async observe => {
@@ -145,6 +146,7 @@ export class AIProvider {
       const response = await fetch(url, {
         method: 'POST', dispatcher: this.proxy, signal: AbortSignal.timeout(180_000), headers, body,
       });
+      directStatus = response.status;
       observe.http(response.status);
       if (!response.ok) {
         const details = image && [400, 422].includes(response.status)
@@ -168,11 +170,59 @@ export class AIProvider {
       const png = (await send())!;
       return { model: leadImageModel, usedPhoto: false, png };
     } catch (error) {
-      this.log.warn('Images API request failed for ' + leadImageModel);
+      if (directStatus === 403 || directStatus === 502) {
+        this.log.warn('Images API returned HTTP ' + directStatus + '. Trying the Responses image renderer.');
+        try {
+          return await this.renderWithResponses(base, prompt, style, sections, operation, photo);
+        } catch (fallbackError) {
+          error = fallbackError;
+        }
+      }
+      this.log.warn('Image generation failed');
       if (error instanceof HttpException) {
         throw new BadGatewayException('تولید تصویر ممکن نشد. ' + error.message);
       }
       throw new BadGatewayException('تولید تصویر ممکن نشد. دوباره تلاش کنید.');
     }
+  }
+
+  private async renderWithResponses(
+    base: URL, prompt: string, style: ImagePreferences['imageStyle'],
+    sections: Awaited<ReturnType<PromptStore['overrides']>>, operation: AiOperation, photo?: Buffer,
+  ) {
+    const url = new URL(base);
+    url.pathname = url.pathname.replace(/\/$/, '') + '/responses';
+    const model = 'gpt-6.3-astra';
+    const imageModel = 'gpt-image-2.5-sunburst';
+    const send = (image?: Buffer) => this.usage.attempt({
+      operation, protocol: 'responses', model, image: { model: imageModel, quality: leadImageQuality },
+    }, async observe => {
+      const response = await fetch(url, {
+        method: 'POST', dispatcher: this.proxy, signal: AbortSignal.timeout(180_000),
+        headers: { Authorization: 'Bearer ' + this.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model, stream: false, tool_choice: 'required',
+          tools: [{ type: 'image_generation', model: imageModel, output_format: 'png', quality: leadImageQuality }],
+          instructions: promptText(imagePrompt(style, prompt, Boolean(image)), sections),
+          input: image ? [{ role: 'user', content: [
+            { type: 'input_text', text: prompt },
+            { type: 'input_image', image_url: 'data:image/jpeg;base64,' + image.toString('base64') },
+          ] }] : prompt,
+        }),
+      });
+      observe.http(response.status);
+      if (!response.ok) {
+        await response.body?.cancel();
+        if (image && [400, 413, 415, 422].includes(response.status)) return undefined;
+        this.providerStatus(response.status);
+      }
+      return readResponsesImage(response, observe.usage);
+    });
+
+    const withReference = photo && await send(photo);
+    if (withReference) return { model: 'sunburst' as const, usedPhoto: true, png: withReference };
+    const png = await send();
+    if (!png) throw new BadGatewayException('ارائه‌دهنده تصویر معتبری برنگرداند.');
+    return { model: 'sunburst' as const, usedPhoto: false, png };
   }
 }
