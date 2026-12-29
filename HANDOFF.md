@@ -2,6 +2,10 @@
 
 Last reviewed 2026-12-29. See [AGENTS.md](AGENTS.md) for the repository workflow, [CHANGELOG.md](CHANGELOG.md) for dated work, and [README.md](README.md) for setup and tests.
 
+## Default skin
+
+`skin01` keeps the first three cards and displays later stories in compact bars with 4px gaps. Chrome verified the live homepage and Iran category at 1440px and 390px, including pagination, article links, long headlines, and the missing-image fallback. Typecheck, all 35 tests, and the build passed. The build reported the existing bundle-size warning. The change is available on localhost and awaits publication authorization.
+
 ## Local image-render recovery
 
 The localhost News editor retries HTTP 403 and 502 from the direct Images API through the configured provider's Responses image tool with Astra and Sunburst. A synthetic live render reproduced HTTP 403 on Images and returned a valid PNG through Responses. The local API health check passed. The draft from the screenshot still awaits an editor retry.

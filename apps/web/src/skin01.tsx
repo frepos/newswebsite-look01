@@ -151,6 +151,16 @@ function Card({ story, categories }: { story: Story; categories: Category[] }) {
   </Link>;
 }
 
+function CompactStory({ story }: { story: Story }) {
+  return <Link to="/$section/$slug" params={storyParams(story)} className="gd-compact-story group grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border border-[var(--gd-line)] bg-white px-2 py-1 sm:gap-3 sm:px-3">
+    <span className="gd-compact-thumbnail relative h-11 w-16 overflow-hidden sm:h-[52px] sm:w-20">
+      <StoryImage story={story} />
+    </span>
+    <span data-site-type="feed" dir="auto" className="line-clamp-2 text-start text-sm font-bold leading-6 group-hover:text-[var(--gd-rust)]">{story.headline}</span>
+    <span className="whitespace-nowrap text-xs text-[var(--gd-muted)]"><Published value={story.publishedAt} /></span>
+  </Link>;
+}
+
 function Front({ stories, categories, category }: { stories: Story[]; categories: Category[]; category?: string }) {
   const [top, ...rest] = stories;
   if (!top) return null;
@@ -174,7 +184,10 @@ function Front({ stories, categories, category }: { stories: Story[]; categories
       {!category && <div className="relative flex min-h-11 flex-wrap items-start justify-between gap-x-4">
         <div className="min-w-[9rem] flex-1"><Heading title="خبرهای دیگر" /></div>
       </div>}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{cards.map(story => <Card key={story.id} story={story} categories={categories} />)}</div>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{cards.slice(0, 3).map(story => <Card key={story.id} story={story} categories={categories} />)}</div>
+      {cards.length > 3 && <ul className="mt-4 grid gap-1">
+        {cards.slice(3).map(story => <li key={story.id}><CompactStory story={story} /></li>)}
+      </ul>}
     </section>}
   </>;
 }

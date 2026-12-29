@@ -25,3 +25,14 @@
   background: repeating-linear-gradient(144deg, transparent 0 29px, #c08d541a 29px 30px),
     radial-gradient(ellipse at 15% 25%, #5a493e, transparent 70%), #182331;
 }
+.grandeur .gd-compact-thumbnail .gd-art > div {
+  position: static;
+  display: grid;
+  height: 100%;
+  place-items: center;
+}
+
+.grandeur .gd-compact-thumbnail .gd-art svg {
+  width: 24px;
+  height: 24px;
+}
