@@ -7,12 +7,17 @@ import { Database, mode, reviewer } from './database';
 import { googleVia } from './source-provenance';
 import { inheritedImage } from './presentation-image';
 import { presentationId, readPresentation } from './presentation-settings';
+import { isPublisherLogo } from './public-media';
 
 const categories = [{ id: 'iran', title: 'اقتصاد ایران' }, { id: 'world', title: 'اقتصاد جهان' }];
 const categoryIds = categories.map(item => item.id);
 const fields = { format: true, revisedAt: true, updatedAt: true, id: true, category: true, headline: true, lead: true, alt: true, caption: true, publishedAt: true, imageUrl: true, sources: true } as const;
 // Editorial citation markers such as [1] are not shown to readers.
 const clean = (text: string) => text.replace(/[ \t]*\[[\d۰-۹٠-٩ ,،–-]+\]/g, '').trim();
+const articleImage = (imageUrl: string | null, hasStoredImage: boolean) => {
+  const usableUrl = isPublisherLogo(imageUrl) ? null : imageUrl;
+  return { imageUrl: usableUrl, hasImage: !!usableUrl || hasStoredImage, hasStoredImage };
+};
 
 class PublishBody { @ApiProperty({ enum: categoryIds }) @IsIn(categoryIds) category!: string; }
 class SkinBody { @ApiProperty({ enum: siteLayouts }) @IsIn(siteLayouts) skin!: typeof siteLayouts[number]; }
@@ -52,7 +57,7 @@ export class SiteController {
     const pictured = new Set((await this.db.article.findMany({
       where: { id: { in: rows.map(row => row.id) }, image: { not: null } }, select: { id: true },
     })).map(row => row.id));
-    return rows.map(row => ({ ...row, hasImage: !!row.imageUrl || pictured.has(row.id), hasStoredImage: pictured.has(row.id) }));
+    return rows.map(row => ({ ...row, ...articleImage(row.imageUrl, pictured.has(row.id)) }));
   }
 
   @Get('articles/:id') async article(@Param('id') id: string) {
@@ -60,7 +65,7 @@ export class SiteController {
     const row = id.length >= 8 ? await this.db.article.findFirst({ where: { id: { endsWith: id }, mode, visible: true }, select: { ...fields, body: true, updatedAt: true } }) : null;
     if (!row) throw new NotFoundException('خبر پیدا نشد');
     const hasStoredImage = await this.db.article.count({ where: { id: row.id, image: { not: null } } }) > 0;
-    return { ...row, hasImage: !!row.imageUrl || hasStoredImage, hasStoredImage };
+    return { ...row, ...articleImage(row.imageUrl, hasStoredImage) };
   }
 
   @Get('articles/:id/image') async image(@Param('id') id: string) {

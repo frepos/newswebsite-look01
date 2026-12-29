@@ -17,3 +17,10 @@
 .desk-history details { padding: 7px 0; }
 .desk-history summary { cursor: pointer; }
 @media (max-width: 900px) { .desk-stats { grid-template-columns: 1fr; } }
+.desk-next { margin-block: .4rem 0; }
+.desk-monitor { margin-block: .75rem; padding: .8rem 1rem; }
+.desk-monitor-table { overflow-x: auto; }
+.desk-monitor-table table { width: 100%; border-collapse: collapse; text-align: start; white-space: nowrap; }
+.desk-monitor-table th, .desk-monitor-table td { text-align: start; padding: .45rem .6rem; }
+.desk-monitor-table tbody tr + tr { border-block-start: 1px solid var(--border, #ddd); }
+.desk-production-counts { display: flex; flex-wrap: wrap; gap: .45rem 1rem; margin-block: .85rem; font-size: .85rem; }

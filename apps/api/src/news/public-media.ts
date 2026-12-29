@@ -32,6 +32,12 @@ export function safeTarget(raw: string) {
 
 export class PublisherAccessError extends Error {}
 
+export function isPublisherLogo(raw: string | null) {
+  const url = raw && URL.parse(raw);
+  return !!url && ['www.isna.ir', 'isna.ir'].includes(url.hostname) &&
+    /^\/resources\/theme\/[^/]+\/img\/logo\.[a-z]+$/i.test(url.pathname);
+}
+
 export const publisherBodySelectors = '[itemprop="articleBody"], [data-trackable="article-body"], .item-body, .news-text, .news-body';
 export const mediaFetchLimits = { articleBytes: 2_000_000, imageBytes: 8_388_608, timeoutMs: 5500, redirects: 3 };
 
@@ -77,10 +83,15 @@ export function metadata(html: string, url: string, title: string) {
   const none = { imageUrl: '', excerpt: '' };
   if (/noindex|nosnippet|noai|max-snippet:\s*0/i.test(robots) || /"isAccessibleForFree"\s*:\s*"?false/i.test(html)
     || new URL(url).hostname === 'news.google.com') return none;
-  const raw = meta('og:image:secure_url') || meta('og:image') || meta('twitter:image') || $('article img').first().attr('src');
   let imageUrl = '';
-  if (raw && !/noimageindex|max-image-preview:\s*none/i.test(robots)) {
-    try { imageUrl = safeTarget(new URL(raw, url).href).href; } catch { /* Skip invalid metadata. */ }
+  if (!/noimageindex|max-image-preview:\s*none/i.test(robots)) {
+    for (const raw of [meta('og:image:secure_url'), meta('og:image'), meta('twitter:image'), $('article img').first().attr('src')]) {
+      if (!raw) continue;
+      try {
+        const candidate = safeTarget(new URL(raw, url).href).href;
+        if (!isPublisherLogo(candidate)) { imageUrl = candidate; break; }
+      } catch { /* Skip invalid metadata. */ }
+    }
   }
   const description = meta('og:description') || meta('description') || $('article p').first().text().trim();
   const max = Number(robots.match(/max-snippet:\s*(\d+)/i)?.[1] ?? 1000);

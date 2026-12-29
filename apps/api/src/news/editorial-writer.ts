@@ -14,6 +14,7 @@ import { editorialPrompt } from './prompt-library';
 export class InvalidCopy extends Error {
   override name = 'InvalidCopy';
 }
+export class CoverageRejected extends InvalidCopy {}
 export type SourceInput = ReturnType<typeof sourceInput>;
 function sourceInput(item: Candidate) {
   return { publisher: item.source.name, tier: tier(item.sourceId), title: item.title,
@@ -152,7 +153,7 @@ export class EditorialWriter {
         const feedback = await this.review(reports, output, review, reserve, settings.writingModel);
         const coverage = this.coverage(raw, full, output);
         if (!feedback.pass || (substantial && coverage < 2)) {
-          if (corrected) throw new InvalidCopy('بازبینی تحریریه: پوشش یا استناد خبر ناقص است');
+          if (corrected) throw new CoverageRejected('بازبینی تحریریه: پوشش یا استناد خبر ناقص است');
           corrected = true;
           issues = feedback.issues;
           const correction = aiOperation('desk-correction', operation.target);
@@ -163,7 +164,7 @@ export class EditorialWriter {
           const revised = [copy.headline, copy.lead, copy.body].join('\n');
           const verification = await this.review(reports, revised, review, reserve, settings.writingModel);
           if (!verification.pass || (substantial && this.coverage(raw, full, revised) < 2)) {
-            throw new InvalidCopy('بازبینی تحریریه: پوشش یا استناد خبر ناقص است');
+            throw new CoverageRejected('بازبینی تحریریه: پوشش یا استناد خبر ناقص است');
           }
         }
       }

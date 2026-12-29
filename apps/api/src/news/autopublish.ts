@@ -9,12 +9,13 @@ import { normalize } from './content';
 import { mode } from './database';
 import { type Candidate, day, evaluate, evidenceKey, hasLead, hasVerifiedReporting, independent, type Lane, lanes, minute, thresholds } from './editorial-policy';
 import { EditorialStore, capacity, controlId, jobWhere, record } from './editorial-store';
-import { EditorialWriter, InvalidCopy } from './editorial-writer';
+import { CoverageRejected, EditorialWriter, InvalidCopy } from './editorial-writer';
 import { directReport, directWire, googleVia } from './source-provenance';
 import { readPresentation } from './presentation-settings';
 
 const protectedStates = ['owned', 'withdrawn', 'deleted'];
 const retryMinutes = [5, 15, 60];
+const evaluationInterval = 5 * minute;
 const recheckAt = () => new Date(Date.now() + 60 * minute);
 class Deferred extends ServiceUnavailableException {}
 
@@ -22,14 +23,30 @@ class Deferred extends ServiceUnavailableException {}
 export class AutoPublisher implements OnApplicationBootstrap {
   private readonly log = new Logger(AutoPublisher.name);
   private readonly running = new Set<string>();
+  nextEvaluationAt: Date | null = null;
 
   constructor(private readonly store: EditorialStore, private readonly ai: AIProvider, private readonly writer: EditorialWriter) {}
 
   onApplicationBootstrap() {
-    if (mode === 'live') setTimeout(() => void this.run(), 10_000).unref();
+    if (mode === 'live') {
+      this.nextEvaluationAt = new Date(Date.now() + 10_000);
+      setTimeout(() => {
+        this.nextEvaluationAt = new Date(Date.now() + evaluationInterval - 10_000);
+        void this.run();
+      }, 10_000).unref();
+    }
   }
 
-  @Interval(5 * minute)
+  @Interval(evaluationInterval)
+  async scheduledEvaluation() {
+    this.nextEvaluationAt = mode === 'live' ? new Date(Date.now() + evaluationInterval) : null;
+    await this.run();
+  }
+
+  isEvaluating(category: string) {
+    return this.running.has(category);
+  }
+
   async run() {
     if (mode !== 'live') return;
     await Promise.all(lanes.map(async lane => {
@@ -168,11 +185,12 @@ export class AutoPublisher implements OnApplicationBootstrap {
   }
 
   private async failure(job: EditorialJob, error: unknown) {
-    const delay = retryMinutes[job.attempts];
+    const coverageRejected = error instanceof CoverageRejected;
+    const delay = coverageRejected ? undefined : retryMinutes[job.attempts];
     const reason = error instanceof InvalidCopy || error instanceof HttpException ? error.message : 'خطای پردازش خبر';
     const provider = error instanceof HttpException;
     await this.store.locked(async tx => {
-      const state = delay ? 'retry' : 'failed';
+      const state = coverageRejected ? 'held' : delay ? 'retry' : 'failed';
       const result = await tx.editorialJob.updateMany({ where: { id: job.id, lease: job.lease, state: 'working' },
         data: { state, reason, attempts: { increment: 1 }, lease: null, dueAt: new Date(Date.now() + (delay ?? 0) * minute) } });
       if (!result.count) return;

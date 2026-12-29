@@ -18,13 +18,32 @@ export function record(tx: Transaction, job: Job, action: string, detail = '', a
   return tx.editorialLog.create({ data: { jobId: job.id, mode, category: job.category, action, detail, snapshot } });
 }
 
-export async function usage(tx: Transaction, category: string) {
-  const now = Date.now();
+export async function usage(tx: Transaction, category: string, now = Date.now()) {
   const recent = { mode, category, createdAt: { gte: new Date(now - day) } };
   const counts = await tx.editorialLog.groupBy({ by: ['action'], where: recent, _count: true });
   const count = (action: string) => counts.find(row => row.action === action)?._count ?? 0;
   const hourly = await tx.editorialLog.count({ where: { ...recent, action: 'published', createdAt: { gte: new Date(now - 60 * minute) } } });
   return { daily: count('published'), hourly, calls: count('call'), updates: count('updated'), failures: count('failed'), retries: count('retry') };
+}
+
+export async function laneStatus(tx: Transaction, lane: Lane, now: number) {
+  const used = await usage(tx, lane.category, now);
+  const limits = [
+    { key: 'hourly', action: 'published', window: 60 * minute },
+    { key: 'daily', action: 'published', window: day },
+    { key: 'calls', action: 'call', window: day },
+  ] as const;
+  const windows = await Promise.all(limits.map(async ({ key, action, window }) => {
+    const remaining = Math.max(0, lane[key] - used[key]);
+    if (remaining > 0) return { remaining, availableAt: null };
+    const entry = await tx.editorialLog.findFirst({
+      where: { mode, category: lane.category, action, createdAt: { gte: new Date(now - window) } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], skip: used[key] - lane[key], select: { createdAt: true },
+    });
+    return { remaining, availableAt: entry ? new Date(+entry.createdAt + window + 1) : null };
+  }));
+  const [hourly, daily, calls] = windows;
+  return { ...lane, used, capacity: { hourly, daily, calls } };
 }
 
 export async function capacity(tx: Transaction, lane: Lane, updating: boolean, calling: boolean) {

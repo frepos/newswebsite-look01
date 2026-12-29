@@ -7,7 +7,7 @@ import { normalize } from './content';
 import { Database, mode } from './database';
 import { day, independent, minute, thresholds } from './editorial-policy';
 import { readPresentation } from './presentation-settings';
-import { publicMedia, PublisherAccessError, verifiedPublisherPage } from './public-media';
+import { isPublisherLogo, publicMedia, PublisherAccessError, verifiedPublisherPage } from './public-media';
 import { PublisherBrowser } from './publisher-browser';
 import { directReport, publisherLink } from './source-provenance';
 
@@ -83,11 +83,16 @@ export class SourceCaptureService implements OnApplicationShutdown {
         await this.rankArchive(now);
         this.lastRank = +now;
       }
-      const due = await this.db.sourceCapture.findMany({
+      const dueQuery = {
         where: { dueAt: { lte: now }, report: { mode, source: { enabled: true } } },
         select: { ...captureFields, attempts: true, report: { include: { source: true } } },
-        orderBy: [{ dueAt: 'asc' }, { reportId: 'asc' }], take: 100,
-      });
+        orderBy: [{ dueAt: 'asc' }, { reportId: 'asc' }],
+      } satisfies Prisma.SourceCaptureFindManyArgs;
+      const [first, retries] = await Promise.all([
+        this.db.sourceCapture.findMany({ ...dueQuery, where: { ...dueQuery.where, status: 'pending' }, take: 50 }),
+        this.db.sourceCapture.findMany({ ...dueQuery, where: { ...dueQuery.where, status: { not: 'pending' } }, take: 50 }),
+      ]);
+      const due = [...first, ...retries];
       const hosts = [...Map.groupBy(due, job => new URL(job.report.url).hostname).values()];
       await Promise.allSettled(hosts.slice(0, captureHostConcurrency).map(async jobs => {
         for (const job of jobs.slice(0, capturesPerHost)) await this.capture(job).catch(error => {
@@ -181,7 +186,7 @@ export class SourceCaptureService implements OnApplicationShutdown {
       return null;
     });
     const retained = job.archiveSelected || job.editorSelected || job.publishedSource;
-    const imageUrl = page?.imageUrl ?? report.imageUrl;
+    const imageUrl = page?.imageUrl ?? (isPublisherLogo(report.imageUrl) ? null : report.imageUrl);
     const photo = retained && imageUrl && !job.photoHash ? await this.fetchPhoto(imageUrl) : null;
     const valid = page && (!Number.isFinite(page.publishedAt) || Math.abs(page.publishedAt - +report.sortAt) < 2 * day);
     const status = blocked ? 'blocked' : valid && page.complete ? 'complete' : valid && page.text ? 'partial'

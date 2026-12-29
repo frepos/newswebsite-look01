@@ -1,5 +1,7 @@
 # Work log
 
+- 2026-12-29 15:58 Tehran. Elapsed time about 10 minutes. Started at `5b94b9f` and verified its publication on GitHub. Added live editorial monitoring, prioritized initial captures, held coverage rejections after attempted correction, and excluded the ISNA site logo from article photos. The sampled captures reached 20/20 IRNA, 19/20 ISNA, and 20/20 Tasnim. Typecheck, 35 tests, and build passed. Recorded the editorial audit in the handoff.
+
 - 2026-12-29 15:54 Tehran. Elapsed time unrecorded. Started at 5b94b9f. Restored the working Responses renderer as a fallback for Images API HTTP 403 and 502. A synthetic live request recovered from 403 and returned a valid Sunburst PNG. Parser regression tests passed.
 
 - 2026-12-29 15:34 Tehran. Elapsed time unrecorded. Started at `89db2cd`. Checkpointed the verified newsroom baseline as `v0-3.0.0-correct-newsroom-baseline` for publication to `origin/main`. Next, finish the unattended capture and publication checks.

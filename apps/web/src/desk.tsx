@@ -14,6 +14,10 @@ const actions: Record<string, string> = { ...states, unchanged: 'بدون تغی
   updated: 'تکمیل خبر', promote: 'تغییر اولویت', delete: 'حذف', withdraw: 'لغو انتشار', publish: 'بازنشر', duplicate: 'تکراری', quality: 'کنترل کیفیت' };
 const sections: Record<string, string> = { iran: 'اقتصاد ایران', world: 'اقتصاد جهان' };
 const formats: Record<string, string> = { flash: 'خبر کوتاه', article: 'خبر', developing: 'در حال تکمیل' };
+const publisherNames: Record<string, string> = { irna: 'ایرنا', isna: 'ایسنا', tasnim: 'تسنیم' };
+const failureLabels: Record<string, string> = { figures: 'اعداد', review: 'بازبینی', provider: 'ارائه‌دهنده',
+  response: 'پاسخ مدل', evidence: 'شواهد', internal: 'پردازش', other: 'سایر' };
+type Capacity = Record<'hourly' | 'daily' | 'calls', { remaining: number; availableAt: string | null }>;
 interface Item {
   id: string; category: string; headline: string; format: string; state: string; reason: string; score: number;
   updatedAt: string; dueAt: string; articleId?: string;
@@ -22,10 +26,14 @@ interface Item {
 }
 interface Desk {
   configured: boolean; automatic?: boolean; control?: { paused: boolean; problem?: string; checkedAt?: string; blockedUntil?: string };
-  sections: { category: string; daily: number; hourly: number; calls: number;
+  sections: { category: string; daily: number; hourly: number; calls: number; running?: boolean; capacity?: Capacity;
     used: { daily: number; hourly: number; updates: number; calls: number; failures: number; retries: number } }[];
   captures?: Record<string, number>; archive?: { photos: number; photoBytes: number };
   incoming: number; events: number; counts: Record<string, number>; items: Item[]; next?: string;
+  nextEvaluationAt?: string | null;
+  publishers?: { sourceId: string; incoming: number; complete: number; pending: number;
+    incomplete: number; failed: number; successRate: number | null; lastCompleteAt: string | null }[];
+  failures?: { counts: Record<string, number>; recent: { id: string; detail: string; createdAt: string }[] };
 }
 interface Revision {
   id: string; action: string; detail: string; createdAt: string; snapshot?: { headline?: string; lead?: string; body?: string; issues?: string[];
@@ -48,14 +56,15 @@ function History({ id }: { id: string }) {
 export default function EditorialDesk() {
   const [category, setCategory] = useState('');
   const [state, setState] = useState('');
+  const [captureHours, setCaptureHours] = useState('24');
   const [pages, setPages] = useState<string[]>([]);
   const [selected, setSelected] = useState<string>();
   const [deleting, setDeleting] = useState<Item>();
   const compose = useWorkspace(s => s.compose);
   const editing = useWorkspace(s => !!s.composition);
   const client = useQueryClient();
-  const path = withQuery('/desk', { category, state, cursor: pages.at(-1) });
-  const query = useNewsQuery<Desk>(path, path, true, 15_000);
+  const path = withQuery('/desk', { category, state, cursor: pages.at(-1), captureHours });
+  const query = useNewsQuery<Desk>(path, path, true, 30_000);
   const desk = query.data;
   const paused = !!desk?.control?.paused;
   const mutation = useMutation({
@@ -78,6 +87,7 @@ export default function EditorialDesk() {
       <div><h1>پنل سردبیری</h1>
         <small>{desk.automatic === false ? 'تولید به درخواست دبیر' : paused ? 'انتشار متوقف است' : 'انتشار فعال است'} · {desk.configured ? 'هوش مصنوعی پیکربندی شده' : 'تنظیمات هوش مصنوعی ناقص است'}
           {desk.control?.checkedAt && ' · آخرین بررسی ' + datetime(desk.control.checkedAt)}</small>
+        {desk.nextEvaluationAt && <p className="desk-next">بررسی بعدی حدود {datetime(desk.nextEvaluationAt)}</p>}
       </div>
       <Button disabled={busy || desk.automatic === false} onClick={() => mutation.mutate({ action: 'pause' })}>
         {paused ? <Play size={16} /> : <Pause size={16} />}{paused ? 'ادامه انتشار' : 'توقف انتشار خودکار'}
@@ -89,12 +99,46 @@ export default function EditorialDesk() {
         {desk.captures && <small>{number(desk.captures.complete ?? 0)} متن کامل · {number((desk.captures.excerpt ?? 0) + (desk.captures.partial ?? 0))} ناقص · {number(desk.captures.blocked ?? 0)} مسدود</small>}
         {desk.archive && <small>{number(desk.archive.photos)} تصویر بایگانی · {number(Math.round(desk.archive.photoBytes / 1048576))} مگابایت</small>}
       </section>
-      {desk.sections.map(lane => <section key={lane.category}>
-        <b>{sections[lane.category]}</b>
-        <span>انتشار {number(lane.used.daily)} از {number(lane.daily)} · این ساعت {number(lane.used.hourly)} از {number(lane.hourly)}</span>
-        <span>درخواست هوش مصنوعی {number(lane.used.calls)} از {number(lane.calls)}</span>
-        <small>{number(lane.used.updates)} تکمیل · {number(lane.used.failures)} خطا · {number(lane.used.retries)} تلاش مجدد</small>
-      </section>)}
+      {desk.sections.map(lane => {
+        const capacity = lane.capacity;
+        const limited = capacity && Object.values(capacity).some(item => item.remaining === 0);
+        const nextSlot = capacity && Object.values(capacity).map(item => item.availableAt)
+          .filter((date): date is string => !!date).sort().at(-1);
+        return <section key={lane.category}>
+          <b>{sections[lane.category]}{lane.running ? ' · در حال بررسی' : ' · در انتظار چرخه بررسی'}</b>
+          <span>انتشار {number(lane.used.daily)} از {number(lane.daily)} · این ساعت {number(lane.used.hourly)} از {number(lane.hourly)}</span>
+          <span>درخواست هوش مصنوعی {number(lane.used.calls)} از {number(lane.calls)}</span>
+          {capacity && <small>{number(capacity.hourly.remaining)} جای خالی ساعتی · {number(capacity.daily.remaining)} روزانه · {number(capacity.calls.remaining)} درخواست باقی‌مانده</small>}
+          {limited && <small>{capacity?.calls.remaining === 0 ? 'سهمیه درخواست تکمیل است' : 'ظرفیت انتشار تکمیل است'}
+            {nextSlot && ' · ظرفیت بعدی ' + datetime(nextSlot)}</small>}
+          <small>{number(lane.used.updates)} تکمیل · {number(lane.used.failures)} خطا · {number(lane.used.retries)} تلاش مجدد</small>
+        </section>;
+      })}
+    </div>
+    {desk.publishers && <section className="card desk-monitor" aria-label="دریافت از رسانه‌ها">
+      <div className="desk-filters"><b>دریافت از رسانه‌ها</b>
+        <Select aria-label="بازه دریافت" value={captureHours} onChange={event => setCaptureHours(event.target.value)}>
+          <option value="24">۲۴ ساعت</option><option value="1">۱ ساعت</option>
+        </Select>
+      </div>
+      <div className="desk-monitor-table"><table>
+        <thead><tr>{['رسانه', 'ورودی', 'متن کامل', 'در انتظار', 'ناقص', 'ناموفق', 'موفقیت', 'آخرین متن کامل'].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+        <tbody>{desk.publishers.map(source => <tr key={source.sourceId}>
+          <th scope="row">{publisherNames[source.sourceId] ?? source.sourceId}</th>
+          {[source.incoming, source.complete, source.pending, source.incomplete, source.failed].map((value, index) => <td key={index}>{number(value)}</td>)}
+          <td>{source.successRate === null ? '—' : number(source.successRate) + '٪'}</td>
+          <td>{source.lastCompleteAt ? datetime(source.lastCompleteAt) : '—'}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </section>}
+    {desk.failures && desk.failures.recent.length > 0 && <details className="card desk-monitor">
+      <summary>خطاهای تولید در ۲۴ ساعت گذشته</summary>
+      <p>{Object.entries(desk.failures.counts).map(([kind, count]) => (failureLabels[kind] ?? kind) + ' ' + number(count)).join(' · ')}</p>
+      <ul>{desk.failures.recent.map(item => <li key={item.id}>{datetime(item.createdAt)} · {item.detail}</li>)}</ul>
+    </details>}
+    <div className="desk-production-counts" aria-label="آمار وضعیت تولید">
+      {['queued', 'working', 'published', 'held', 'rejected', 'failed', 'retry'].map(key =>
+        <span key={key}>{states[key]} {number(desk.counts[key] ?? 0)}</span>)}
     </div>
     <div className="desk-filters">
       <Select aria-label="بخش خبری" value={category} onChange={e => { setCategory(e.target.value); setPages([]); }}>

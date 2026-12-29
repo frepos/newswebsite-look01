@@ -9,6 +9,31 @@ The localhost News editor retries HTTP 403 and 502 from the direct Images API th
 ## Checkout and publication
 
 - The verified newsroom baseline is `v0-3.0.0-correct-newsroom-baseline`. The user authorized publication of `main` and the matching tag to its upstream, `origin`.
+- GitHub `main` and the peeled baseline tag were both verified at `5b94b9f` on 2026-12-29.
+
+## Round 1.5 verification
+
+- The [editorial dashboard](http://localhost/adminpanel/news?view=desk) shows the estimated next evaluation, rolling quota availability, five-minute scheduler activity, publisher health, and recent failure reasons. Chrome verified the Persian layout, both capture windows, and reload.
+- Requeued 18 recent incomplete captures in bounded batches through the existing worker. The latest 20-per-publisher sample reached IRNA 20/20, ISNA 19/20, and Tasnim 20/20. Older failures remain visible in the rolling 24-hour view. First attempts receive priority over retry work.
+- The initial 24-hour failure breakdown was 284 generic processing errors, four coverage or citation rejections, and two provider errors. The last failure in that snapshot preceded the Round 1 publication cohort. The older generic records lack a specific cause. A coverage rejection after attempted correction now holds the job until its evidence changes or an editor retries it.
+- One newly discovered Tasnim report completed through the worker and had a single saved capture version. Historical success records do not distinguish first-attempt success from eventual recovery. The remaining ISNA sample item was an excerpt with a retry scheduled.
+- Chrome verified eight distinct new public articles and their source links. Seven displayed photographs. The wheat and drug subsidies article used the ISNA site logo as its image URL, so the public API now suppresses that placeholder while still serving real photos. The new articles cite IRNA and ISNA. Tasnim has eligible queued jobs and verified earlier publications.
+- After the final API restart, the scheduled 16:01:42 Tehran evaluation completed and moved the next estimate to 16:06:42. A live coverage rejection entered the held state at 15:59:52 Tehran and had no automatic retry scheduled by the failure handler.
+- Typecheck, all 35 tests, and the production build passed. The build emitted the existing bundle-size warning.
+- The review uses captured article bodies where available. Word counts exclude generated headlines and source leads. The audit checks source attribution, the published lead, selected facts and figures, and coverage depth. Earlier automatic Tasnim output is included for variety.
+
+| Published article | Source | Source → published words | Editorial note |
+|---|---|---:|---|
+| [Wheat and drug subsidies](http://localhost/اخبار-اقتصادی/f6e9847d) | [ISNA](https://www.isna.ir/news/1405100804711) | 434 → 326 | Retains the wheat allocation, policy uncertainty, and development funding context. |
+| [Budget deliberations](http://localhost/اخبار-اقتصادی/029082e2) | [IRNA](https://www.irna.ir/news/86362678) | 93 → 114 | The source headline supplies the two budget figures. The captured body offers little supporting context for either. |
+| [Energy efficiency policy](http://localhost/اخبار-اقتصادی/3d798ab3) | [ISNA](https://www.isna.ir/news/1405100804597), [IRNA](https://www.irna.ir/news/86362408) | 245 + excerpt → 210 | Retains the policy shift and its three priorities. The IRNA text was limited to a summary in the audit. |
+| [Poultry weight targets](http://localhost/اخبار-اقتصادی/3895db68) | [IRNA](https://www.irna.ir/news/86362523), [ISNA](https://www.isna.ir/news/1405100804527) | 766 + excerpt → 526 at publication | Explains production capacity and export figures. The complete ISNA text became available later. |
+| [Cooperative court branches](http://localhost/اخبار-اقتصادی/6fcded5c) | [Tasnim](https://www.tasnimnews.ir/fa/news/1405/10/08/3784038) | 434 → 202 | Retains the 93 branches and summarizes related labor and housing priorities. |
+| [Digital rial architecture](http://localhost/اخبار-اقتصادی/0e835874) | [Tasnim](https://www.tasnimnews.ir/fa/news/1405/10/08/3784036) | 889 → 525 | Substantial account of the move to distributed operation and its dependencies. |
+| [Dollar remittance rates](http://localhost/اخبار-اقتصادی/627cfe38) | [Tasnim](https://www.tasnimnews.ir/fa/news/1405/10/08/3784011) | 326 → 199 | Clear lead, retains the main rate, its change, and selected exchange-rate comparisons. |
+| [Special deposit certificates](http://localhost/اخبار-اقتصادی/1ed3048d) | [Tasnim](https://www.tasnimnews.ir/fa/news/1405/10/08/3784062) | 1,640 → 298 | Retains the cap, early redemption rate, and distinction from ordinary deposits. Policy discussion is compressed. |
+| [Cold-weather relief funding](http://localhost/اخبار-اقتصادی/2d74f483) | [Tasnim](https://www.tasnimnews.ir/fa/news/1405/10/08/3784031) | 214 → 163 | Names the recipient, amount, three provinces, and oversight. |
+| [Poultry exports](http://localhost/اخبار-اقتصادی/2a12f077) | [Tasnim](https://www.tasnimnews.ir/fa/news/1405/10/08/3784020) | 1,328 → 666 | Substantial coverage retains both export figures and explains processing and storage. |
 
 ## Round 1 newsroom recovery
 

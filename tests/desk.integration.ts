@@ -51,7 +51,7 @@ class FixtureProvider extends AIProvider {
 }
 const provider = new FixtureProvider(new NewsAiUsage(db), new PromptStore(db));
 const worker = () => new AutoPublisher(store, provider, new EditorialWriter(provider));
-const desk = new DeskController(store, provider);
+const desk = new DeskController(store, provider, worker());
 const site = new SiteController(db, store);
 
 async function add(sourceId: string, title: string, text = '', summary = '', via = 'RSS') {
