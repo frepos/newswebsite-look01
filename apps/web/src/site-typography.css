@@ -1,0 +1,66 @@
+[data-site-font="font-hamshahri"] {
+  --site-type-family: "News Vazir", Vazirmatn, Tahoma, sans-serif;
+  --site-type-headline: 25.6px / 35.84px; --site-type-headline-weight: 700;
+  --site-type-lead: 16px / 28.8px; --site-type-copy: 15.2px / 24.32px;
+  --site-type-hero: 24px / 32px; --site-type-feed: 16px / 22.4px;
+  --site-type-section: 16px / 32px; --site-type-nav: 14px / 36px; --site-type-nav-weight: 400;
+  --site-type-meta: 11.2px / 40px;
+}
+[data-site-font="font-isna"] {
+  --site-type-family: "News IRANSansX", Vazirmatn, Tahoma, sans-serif;
+  --site-type-headline: 20.8px / 36.4px; --site-type-headline-weight: 500;
+  --site-type-lead: 14.8px / 29.6px; --site-type-copy: 15.2px / 28.88px;
+  --site-type-hero: 17.6px / 30.8px; --site-type-feed: 12.8px / 22.4px;
+  --site-type-section: 14.4px / 29px; --site-type-nav: 13px / 17px; --site-type-nav-weight: 700;
+  --site-type-meta: 12px / 30px;
+}
+[data-site-font="font-tasnim"] {
+  --site-type-family: "News IRANSansX FaNum", Vazirmatn, Tahoma, sans-serif;
+  --site-type-headline: 21.6px / 33.6px; --site-type-headline-weight: 700;
+  --site-type-lead: 14.08px / 30.4px; --site-type-copy: 16px / 28.8px;
+  --site-type-hero: 20px / 25.6px; --site-type-feed: 14.4px / 25.6px;
+  --site-type-section: 13.6px / 24px; --site-type-nav: 12.8px / 64px; --site-type-nav-weight: 700;
+  --site-type-meta: 13px / 18.5714px;
+}
+@media (max-width: 600px) {
+  [data-site-font="font-hamshahri"] {
+    --site-type-hero: 16px / 22.4px; --site-type-feed: 14.4px / 20.16px; --site-type-nav: 9.6px / 32px;
+  }
+  [data-site-font="font-isna"] {
+    --site-type-feed: 13.6px / 23.8px; --site-type-nav: 11.2px / 30px; --site-type-nav-weight: 400;
+  }
+  [data-site-font="font-tasnim"] {
+    --site-type-headline: 26.2px / 36.68px; --site-type-lead: 12.576px / 29.344px; --site-type-copy: 16px / 29.344px;
+    --site-type-hero: 19.912px / 27.8768px; --site-type-feed: 14.672px / 23.4752px;
+    --site-type-section: 15.964px / 19.1568px; --site-type-nav: 16px / 25.92px; --site-type-nav-weight: 400;
+  }
+}
+.site-presentation { display: contents; }
+[data-site-font]:not([data-site-font="font-default"]) > :is(.look-1, .grandeur, .skin02, .presentation-type-sample) {
+  font-family: var(--site-type-family);
+}
+[data-site-font]:not([data-site-font="font-default"]) [data-site-type="headline"] {
+  font: normal var(--site-type-headline-weight) var(--site-type-headline) var(--site-type-family);
+  letter-spacing: normal;
+}
+[data-site-font]:not([data-site-font="font-default"]) [data-site-type="hero"] {
+  font: normal 700 var(--site-type-hero) var(--site-type-family);
+}
+[data-site-font]:not([data-site-font="font-default"]) [data-site-type="feed"] {
+  font: normal 700 var(--site-type-feed) var(--site-type-family);
+}
+[data-site-font]:not([data-site-font="font-default"]) [data-site-type="section"] {
+  font: normal 700 var(--site-type-section) var(--site-type-family);
+}
+[data-site-font]:not([data-site-font="font-default"]) nav a {
+  font: normal var(--site-type-nav-weight) var(--site-type-nav) var(--site-type-family);
+}
+[data-site-font]:not([data-site-font="font-default"]) [data-site-type="lead"] {
+  font: normal 400 var(--site-type-lead) var(--site-type-family);
+}
+[data-site-font]:not([data-site-font="font-default"]) :is([data-site-type="copy"], [data-site-type="copy"] p) {
+  font: normal 400 var(--site-type-copy) var(--site-type-family);
+}
+[data-site-font]:not([data-site-font="font-default"]) [data-site-type="meta"] {
+  font: normal 400 var(--site-type-meta) var(--site-type-family);
+}

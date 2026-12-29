@@ -26,7 +26,9 @@ RUN npm run build -w @newsroom/web
 
 FROM node-base AS api
 ENV NODE_ENV=production
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY --from=api-build /app/node_modules ./node_modules
+RUN ./node_modules/.bin/playwright install --with-deps chromium
 COPY --from=api-build /app/apps/api/package.json apps/api/
 COPY --from=api-build /app/apps/api/dist apps/api/dist
 COPY --from=api-build /app/apps/api/prisma apps/api/prisma

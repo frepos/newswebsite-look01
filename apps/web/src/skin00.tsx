@@ -1,8 +1,8 @@
-import { StoryStatus } from './story-status';
+import { ArticleRevisionTime } from './article-revision-time';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { Skin } from './site';
-import { imageUrl, storyParams, useSite, type Category, type Story } from './site-api';
+import { imageUrl, trySourceImageFallback, storyParams, useSite, type Category, type Story } from './site-api';
 import './skin00.css';
 
 const format = (options: Intl.DateTimeFormatOptions) => {
@@ -37,24 +37,24 @@ function Frame({ categories, category, children }: { categories: Category[]; cat
 }
 
 function Heading({ children }: { children: ReactNode }) {
-  return <h2 className="l1-heading"><span>{children}</span></h2>;
+  return <h2 data-site-type="section" className="l1-heading"><span>{children}</span></h2>;
 }
 
 function Latest({ stories }: { stories: Story[] }) {
   return <aside className="l1-latest" aria-label="آخرین خبرها">
     <h2>آخرین خبرها</h2>
     <ol>{stories.map(story => <li key={story.id}>
-      <Link to="/$section/$slug" params={storyParams(story)}><time dateTime={story.publishedAt}>{time(story.publishedAt)}</time><span><StoryStatus story={story} />{story.headline}</span></Link>
+      <Link to="/$section/$slug" params={storyParams(story)}><time dateTime={story.publishedAt}>{time(story.publishedAt)}</time><span>{story.headline}</span></Link>
     </li>)}</ol>
   </aside>;
 }
 
 function Card({ story, categories }: { story: Story; categories: Category[] }) {
   return <Link to="/$section/$slug" params={storyParams(story)} className="l1-card">
-    {story.hasImage ? <img src={imageUrl(story)} alt={story.alt} loading="lazy" /> : <div className="l1-blank" aria-hidden="true">{titleOf(categories, story.category)}</div>}
+    {story.hasImage ? <img src={imageUrl(story)} alt={story.alt} loading="lazy" onError={event => trySourceImageFallback(event.currentTarget, story)} /> : <div className="l1-blank" aria-hidden="true">{titleOf(categories, story.category)}</div>}
     <div>
       <b>{titleOf(categories, story.category)}</b>
-      <h3><StoryStatus story={story} />{story.headline}</h3>
+      <h3 data-site-type="feed">{story.headline}</h3>
       <p>{story.lead}</p>
       <time dateTime={story.publishedAt}>{day(story.publishedAt)}، {time(story.publishedAt)}</time>
     </div>
@@ -68,10 +68,10 @@ function Front({ stories, categories, title }: { stories: Story[]; categories: C
     <Heading>{title}</Heading>
     <div className={rest.length ? 'l1-top' : 'l1-top l1-single'}>
       <Link to="/$section/$slug" params={storyParams(top)} className={top.hasImage ? 'l1-hero' : 'l1-hero l1-plain'}>
-        {top.hasImage && <img src={imageUrl(top)} alt={top.alt} />}
+        {top.hasImage && <img src={imageUrl(top)} alt={top.alt} onError={event => trySourceImageFallback(event.currentTarget, top)} />}
         <div>
           <b>{titleOf(categories, top.category)}</b>
-          <StoryStatus story={top} /><h1>{top.headline}</h1>
+          <h1 data-site-type="hero">{top.headline}</h1>
           <p>{top.lead}</p>
           <span>ادامه خبر ←</span>
         </div>
@@ -100,12 +100,12 @@ export const skin00: Skin = {
     {!story ? <p className="l1-note" role="status">{note}</p> : <div className="l1-reading">
       <article>
         <Link to="/" search={{ category: story.category }} className="l1-tag">{titleOf(categories, story.category)}</Link>
-        <StoryStatus story={story} full />
-        <h1>{story.headline}</h1>
-        {story.lead && <p className="l1-standfirst">{story.lead}</p>}
-        <time dateTime={story.publishedAt}>{day(story.publishedAt)}، ساعت {time(story.publishedAt)}</time>
-        {story.hasImage && <figure><img src={imageUrl(story)} alt={story.alt} />{story.caption && <figcaption>{story.caption}</figcaption>}</figure>}
-        {story.body.split(/\n+/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        <h1 data-site-type="headline">{story.headline}</h1>
+        {story.lead && <p data-site-type="lead" className="l1-standfirst">{story.lead}</p>}
+        <time data-site-type="meta" dateTime={story.publishedAt}>{day(story.publishedAt)}، ساعت {time(story.publishedAt)}</time>
+        <ArticleRevisionTime value={story.revisedAt} />
+        {story.hasImage && <figure><img src={imageUrl(story)} alt={story.alt} onError={event => trySourceImageFallback(event.currentTarget, story)} />{story.caption && <figcaption>{story.caption}</figcaption>}</figure>}
+        {story.body.split(/\n+/).map((paragraph, index) => <p data-site-type="copy" key={index}>{paragraph}</p>)}
         {!!story.sources?.length && <p>منبع خبر: {story.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="l1-tag">{source.name}، </a>)}</p>}
       </article>
       <Aside current={story.id} />

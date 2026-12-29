@@ -1,4 +1,4 @@
-import { Activity, Bell, Bookmark, ChevronDown, ChevronLeft, Command, FilePenLine, Files, Globe2, LayoutDashboard, ListFilter, ListOrdered, Newspaper, PanelRightClose, PanelRightOpen, Plus, Radio, Search, Settings, Tv, FolderOpen, CircleHelp, Clock3 } from 'lucide-react';
+import { Activity, Bell, Bookmark, ChevronDown, ChevronLeft, Command, FilePenLine, Files, Globe2, LayoutDashboard, ListFilter, ListOrdered, Newspaper, PanelRightClose, PanelRightOpen, Plus, Radio, Search, Settings, Tv, FolderOpen, CircleHelp, Clock3, BookOpen } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { Alert, NewsSource, NewsTab } from '@newsroom/shared';
 import { useNewsMutation, useNewsQuery, useStatus } from './api';
@@ -9,6 +9,7 @@ import { SourceNavigation } from './source-navigation';
 const NewsMaker = lazy(() => import('./news-maker'));
 const EditorialDesk = lazy(() => import('./desk'));
 const AiUsage = lazy(() => import('./ai-usage'));
+const NewsAdminReference = lazy(() => import('./news-admin-reference'));
 const Archive = lazy(() => import('./news-maker').then(m => ({ default: m.Archive })));
 const IntelWorkspace = lazy(() => import('./views').then(module => ({ default: module.IntelWorkspace })));
 const Management = lazy(() => import('./views').then(module => ({ default: module.Management })));
@@ -25,11 +26,11 @@ const modules = [
   { id: 'assets', label: 'آرشیو رسانه', icon: FolderOpen },
   { id: 'settings', label: 'تنظیمات', icon: Settings },
 ];
-const possibleViews: NewsTab[] = ['feed', 'events', 'breaking', 'unread', 'bookmarks', 'intel', 'world', 'discovery', 'watches', 'saved', 'sources', 'groups', 'generate', 'drafts', 'desk', 'ai-usage'];
+const possibleViews: NewsTab[] = ['feed', 'events', 'breaking', 'unread', 'bookmarks', 'intel', 'world', 'discovery', 'watches', 'saved', 'sources', 'groups', 'generate', 'drafts', 'desk', 'ai-usage', 'admin-reference'];
 const viewLabels: Record<NewsTab, string> = {
   feed: 'اخبار روز', events: 'رویدادها', breaking: 'اخبار فوری', unread: 'خوانده‌نشده‌ها', bookmarks: 'ذخیره‌شده‌ها',
   intel: 'رصد هوشمند', world: 'نمای جهان', discovery: 'ایران در جهان', watches: 'تحت نظر', saved: 'جستجوهای ذخیره‌شده',
-  sources: 'مدیریت منابع', groups: 'گروه‌های منابع', generate: 'نگارش هوشمند', drafts: 'اخبار تولیدشده', desk: 'پنل سردبیری', 'ai-usage': 'مصرف هوش مصنوعی',
+  sources: 'مدیریت منابع', groups: 'گروه‌های منابع', generate: 'نگارش هوشمند', drafts: 'اخبار تولیدشده', desk: 'پنل سردبیری', 'ai-usage': 'مصرف هوش مصنوعی', 'admin-reference': 'پرامپت‌ها و قوانین',
 };
 
 function Header({ module, view, go, search }: { module: string; view: NewsTab; go: Navigate; search: WorkspaceSearch }) {
@@ -181,6 +182,7 @@ export function Newsroom({ module, search, go }: { module: string; search: Works
               {navLink('drafts', FilePenLine)}
               {navLink('desk', Radio)}
               {navLink('ai-usage', Activity)}
+              {navLink('admin-reference', BookOpen)}
             </div>
           </div>
           <div className="wire-options">
@@ -198,7 +200,7 @@ export function Newsroom({ module, search, go }: { module: string; search: Works
           {module === 'news' && preferences.navCollapsed && <IconButton className="expand-nav" label="بازکردن ناوبری اخبار" onClick={() => changePreferences({ navCollapsed: false })}><PanelRightOpen size={20} /></IconButton>}
           {module === 'news' && <IconButton className="expand-nav expand-mobile-nav" label="منوی میز خبر" onClick={() => setMobileNav(value => !value)}><PanelRightOpen size={18} /></IconButton>}
           <Suspense fallback={<Waiting />}>
-          {module === 'news' && (view === 'desk' ? <EditorialDesk /> : view === 'ai-usage' ? <AiUsage /> : view === 'intel'
+          {module === 'news' && (view === 'desk' ? <EditorialDesk /> : view === 'ai-usage' ? <AiUsage /> : view === 'admin-reference' ? <NewsAdminReference search={search} /> : view === 'intel'
             ? <IntelWorkspace onNews={onNews} />
             : view === 'world' || view === 'discovery'
               ? <WorldWorkspace key={view} view={view} search={search} onNews={onNews} />

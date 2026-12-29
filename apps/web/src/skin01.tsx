@@ -1,10 +1,10 @@
-import { StoryStatus } from './story-status';
+import { ArticleRevisionTime } from './article-revision-time';
 import { Link } from '@tanstack/react-router';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ArrowLeft, CalendarDays, Clock3, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Skin } from './site';
-import { imageUrl, storyParams, useSite, type Category, type Story } from './site-api';
+import { imageUrl, trySourceImageFallback, storyParams, useSite, type Category, type Story } from './site-api';
 import './skin01.css';
 
 const makeFormatter = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', ...options });
@@ -106,7 +106,7 @@ function Heading({ title, level = 'h2' }: { title: string; level?: 'h1' | 'h2' }
   const Tag = level;
   return <div className="mb-4 flex items-center gap-3">
     <span aria-hidden="true" className="h-6 w-1 rounded-full bg-[var(--gd-gold)]" />
-    <Tag className="text-xl font-black sm:text-2xl">{title}</Tag>
+    <Tag data-site-type="section" className="text-xl font-black sm:text-2xl">{title}</Tag>
     <span aria-hidden="true" className="h-px flex-1 bg-[var(--gd-line)]" />
   </div>;
 }
@@ -117,12 +117,12 @@ function StoryImage({ story, priority = false, cover = false }: { story: Story; 
   if (!story.hasImage || failed === url) return <div className="gd-art absolute inset-0 overflow-hidden" aria-hidden="true">
     <div className="absolute end-[8%] top-[10%] text-[#d9aa71]/35"><Gem size={cover ? 214 : 112} /></div>
   </div>;
-  return <img src={url} alt={story.alt ?? ''} loading={priority ? 'eager' : 'lazy'} onError={() => setFailed(url)} className="absolute inset-0 size-full object-cover" />;
+  return <img src={url} alt={story.alt ?? ''} loading={priority ? 'eager' : 'lazy'} onError={event => { if (!trySourceImageFallback(event.currentTarget, story)) setFailed(url); }} className="absolute inset-0 size-full object-cover" />;
 }
 
 function Published({ value, full = false }: { value: string; full?: boolean }) {
   const published = new Date(value);
-  return <time dateTime={value}>{full && `${day.format(published)}، `}{clock.format(published)}</time>;
+  return <time data-site-type="meta" dateTime={value}>{full && `${day.format(published)}، `}{clock.format(published)}</time>;
 }
 
 function Latest({ stories }: { stories: Story[] }) {
@@ -133,7 +133,7 @@ function Latest({ stories }: { stories: Story[] }) {
     <ol className="divide-y divide-[var(--gd-line)]">
       {stories.map(story => <li key={story.id}><Link to="/$section/$slug" params={storyParams(story)} className="group grid min-h-[3.7rem] grid-cols-[42px_minmax(0,1fr)] items-start gap-2 py-3 text-sm font-bold leading-6">
         <span className="text-[var(--gd-rust)]"><Published value={story.publishedAt} /></span>
-        <span dir="auto" className="group-hover:text-[var(--gd-rust)]"><StoryStatus story={story} />{story.headline}</span>
+        <span data-site-type="feed" dir="auto" className="group-hover:text-[var(--gd-rust)]">{story.headline}</span>
       </Link></li>)}
     </ol>
   </aside>;
@@ -144,8 +144,7 @@ function Card({ story, categories }: { story: Story; categories: Category[] }) {
     <div className="relative aspect-[1.9] overflow-hidden"><StoryImage story={story} /></div>
     <div className="flex flex-1 flex-col gap-2 px-4 pb-4 pt-3">
       <span className={topical}>{titleOf(categories, story.category) ?? 'اقتصاد'}</span>
-      <StoryStatus story={story} />
-      <h3 dir="auto" className="text-lg font-extrabold leading-[1.65] group-hover:text-[var(--gd-rust)]">{story.headline}</h3>
+      <h3 data-site-type="feed" dir="auto" className="text-lg font-extrabold leading-[1.65] group-hover:text-[var(--gd-rust)]">{story.headline}</h3>
       {story.lead && <p dir="auto" className="line-clamp-2 text-sm leading-6 text-[var(--gd-muted)]">{story.lead}</p>}
       <span className="mt-auto flex items-center gap-1.5 pt-1 text-sm text-[var(--gd-muted)]"><Clock3 size={16} aria-hidden="true" /><Published value={story.publishedAt} full /></span>
     </div>
@@ -155,6 +154,7 @@ function Card({ story, categories }: { story: Story; categories: Category[] }) {
 function Front({ stories, categories, category }: { stories: Story[]; categories: Category[]; category?: string }) {
   const [top, ...rest] = stories;
   if (!top) return null;
+  const topCategory = titleOf(categories, top.category);
   const cards = category ? stories : rest.slice(5);
   return <>
     {!category && <div className={`grid gap-5 ${rest.length ? 'lg:grid-cols-[minmax(0,2.34fr)_minmax(0,1fr)]' : ''}`}>
@@ -162,9 +162,8 @@ function Front({ stories, categories, category }: { stories: Story[]; categories
         <StoryImage key={top.id} story={top} priority cover />
         <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-[#0a1018] from-10% via-[#0a1018]/75 via-44% to-transparent" />
         <div className="relative w-full px-5 pb-6 pt-24 sm:px-8 sm:pb-8">
-          <span className="inline-block rounded-sm bg-[var(--gd-gold)] px-2.5 py-1 text-sm font-black text-[var(--gd-ink)]">{titleOf(categories, top.category) ?? 'گزارش ویژه'}</span>
-          <StoryStatus story={top} />
-          <h2 dir="auto" className="mt-3 max-w-3xl text-3xl font-black leading-[1.4] sm:text-[42px]">{top.headline}</h2>
+          {topCategory && <span className="inline-block rounded-sm bg-[var(--gd-gold)] px-2.5 py-1 text-sm font-black text-[var(--gd-ink)]">{topCategory}</span>}
+          <h2 data-site-type="hero" dir="auto" className="mt-3 max-w-3xl text-3xl font-black leading-[1.4] sm:text-[42px]">{top.headline}</h2>
           {top.lead && <p dir="auto" className="mt-2 line-clamp-3 max-w-2xl text-sm leading-7 text-[#f0f1f2] sm:text-base">{top.lead}</p>}
           <span className="mt-3 inline-flex items-center gap-2 text-sm font-extrabold text-[#ffbf73] group-hover:underline">مطالعه خبر <ArrowLeft size={17} aria-hidden="true" /></span>
         </div>
@@ -200,15 +199,15 @@ export const skin01: Skin = {
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2.34fr)_minmax(0,1fr)]">
         <article className="min-w-0 border border-[var(--gd-line)] bg-white px-5 py-6 sm:p-9">
           <Link to="/" search={{ category: story.category }} className={`inline-flex min-h-11 items-center hover:underline ${topical}`}>{titleOf(categories, story.category) ?? 'اقتصاد'}</Link>
-          <StoryStatus story={story} full />
-          <h1 dir="auto" className="text-[clamp(1.75rem,4vw,2.75rem)] font-black leading-[1.45]">{story.headline}</h1>
-          {story.lead && <p dir="auto" className="mt-3 border-s-4 border-[var(--gd-gold)] ps-3 text-lg font-bold leading-8 text-[var(--gd-muted)]">{story.lead}</p>}
+          <h1 data-site-type="headline" dir="auto" className="text-[clamp(1.75rem,4vw,2.75rem)] font-black leading-[1.45]">{story.headline}</h1>
+          {story.lead && <p data-site-type="lead" dir="auto" className="mt-3 border-s-4 border-[var(--gd-gold)] ps-3 text-lg font-bold leading-8 text-[var(--gd-muted)]">{story.lead}</p>}
           <span className="mt-4 flex items-center gap-2 text-sm text-[var(--gd-muted)]"><Clock3 size={16} aria-hidden="true" /><Published value={story.publishedAt} full /></span>
+          <ArticleRevisionTime value={story.revisedAt} />
           {story.hasImage && <figure className="mt-5">
             <div className="relative aspect-video overflow-hidden"><StoryImage key={story.id} story={story} priority /></div>
             {story.caption && <figcaption dir="auto" className="mt-2 text-sm text-[var(--gd-muted)]">{story.caption}</figcaption>}
           </figure>}
-          <div className="mt-5 space-y-4 text-base leading-9 sm:text-lg">
+          <div data-site-type="copy" className="mt-5 space-y-4 text-base leading-9 sm:text-lg">
             {story.body.split(/\n+/).filter(Boolean).map((paragraph, index) => <p dir="auto" key={index}>{paragraph}</p>)}
           </div>
           {!!story.sources?.length && <div className="mt-6 border-t border-[var(--gd-line)] pt-3">

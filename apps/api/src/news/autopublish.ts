@@ -5,15 +5,17 @@ import { randomUUID } from 'node:crypto';
 import { AIProvider } from './ai-provider';
 import { aiOperation } from './ai-usage';
 import { sources } from './catalog';
-import { hostMatches, normalize } from './content';
+import { normalize } from './content';
 import { mode } from './database';
-import { type Candidate, day, evaluate, evidenceKey, independent, type Lane, lanes, minute, thresholds } from './editorial-policy';
+import { type Candidate, day, evaluate, evidenceKey, hasLead, hasVerifiedReporting, independent, type Lane, lanes, minute, thresholds } from './editorial-policy';
 import { EditorialStore, capacity, controlId, jobWhere, record } from './editorial-store';
 import { EditorialWriter, InvalidCopy } from './editorial-writer';
-import { article } from './public-media';
+import { directReport, directWire, googleVia } from './source-provenance';
+import { readPresentation } from './presentation-settings';
 
 const protectedStates = ['owned', 'withdrawn', 'deleted'];
 const retryMinutes = [5, 15, 60];
+const recheckAt = () => new Date(Date.now() + 60 * minute);
 class Deferred extends ServiceUnavailableException {}
 
 @Injectable()
@@ -49,11 +51,12 @@ export class AutoPublisher implements OnApplicationBootstrap {
     const now = Date.now();
     const category = lane.category;
     const sourceIds = sources.filter(source => category === 'iran' ? ['LOCAL', 'SOCIAL'].includes(source.kind) : source.kind === 'INTERNATIONAL').map(s => s.id);
-    const rows = await db.report.findMany({
-      where: { mode, sourceId: { in: sourceIds }, source: { enabled: true }, sections: { has: 'economy' },
+    const rows = (await db.report.findMany({
+      where: { mode, ...directWire, sourceId: { in: sourceIds }, source: { enabled: true }, sections: { has: 'economy' },
         collections: { has: 'feed' }, sortAt: { gte: new Date(now - day), lte: new Date(now) } },
-      include: { source: true }, orderBy: [{ sortAt: 'desc' }, { id: 'asc' }],
-    });
+      include: { source: true, capture: { select: { status: true, fingerprint: true } } }, orderBy: [{ sortAt: 'desc' }, { id: 'asc' }],
+    })).filter(directReport);
+    const settings = await readPresentation(db);
     const ids = rows.map(row => row.id);
     const recent = await db.editorialJob.findMany({ where: { mode, OR: [
       { reportIds: { hasSome: ids } }, { category, updatedAt: { gte: new Date(now - 2 * day) } },
@@ -77,22 +80,18 @@ export class AutoPublisher implements OnApplicationBootstrap {
       const prior = jobs.get(id);
       if (prior && (prior.category !== category || protectedStates.includes(prior.state) || prior.state === 'working')) continue;
       const fingerprint = evidenceKey(items);
-      const assessment = evaluate(items, lane, now);
+      const preference = prior?.articleId && settings.articleFormat === 'quick' ? 'evidence' : settings.articleFormat;
+      const assessment = evaluate(items, lane, now, preference);
       const reportIds = items.map(item => item.id);
       if (prior?.fingerprint === fingerprint) {
         if (prior.state === 'queued' && prior.score !== assessment.score) {
           await db.editorialJob.updateMany({ where: jobWhere(prior), data: { score: assessment.score, updatedAt: prior.updatedAt } });
         }
-        if (prior.state !== 'held' || prior.reason !== 'در انتظار متن یا منبع مستقل' || prior.dueAt.getTime() > now) continue;
-        if (!items.some(canEnrich)) continue;
+        continue;
       }
       const data = { ...assessment, headline: items[0].title, reportIds, fingerprint };
       if (prior?.articleId && assessment.state !== 'queued') {
         data.format = prior.format;
-      }
-      if (assessment.state === 'held' && assessment.reason === 'در انتظار متن یا منبع مستقل' && items.some(canEnrich)) {
-        data.state = 'queued';
-        data.reason = 'جستجوی متن منبع';
       }
       if (prior) {
         // Rolling-window expiry by itself is never new evidence.
@@ -106,7 +105,8 @@ export class AutoPublisher implements OnApplicationBootstrap {
     }
     if (fresh.length) await db.editorialJob.createMany({ data: fresh, skipDuplicates: true });
     const expired = recent.filter(job => job.category === category && !groups.has(job.id) && ['queued', 'retry'].includes(job.state));
-    for (const job of expired) await db.editorialJob.updateMany({ where: jobWhere(job), data: { state: 'held', reason: 'خارج از بازه انتشار' } });
+    for (const job of expired) await db.editorialJob.updateMany({ where: jobWhere(job),
+      data: { state: 'held', reason: 'گزارش مستقیم واجد شرایط در بازه انتشار موجود نیست' } });
     await db.editorialJob.updateMany({ where: { mode, category, state: 'working', dueAt: { lte: new Date() } },
       data: { state: 'retry', reason: 'بازیابی پردازش نیمه‌تمام', lease: null } });
     await db.editorialControl.upsert({ where: { id: controlId }, create: { id: controlId, checkedAt: new Date() }, update: { checkedAt: new Date() } });
@@ -121,11 +121,7 @@ export class AutoPublisher implements OnApplicationBootstrap {
     while (remaining > 0 && Date.now() < deadline) {
       if (!await capacity(db, lane, true, true)) break;
       const allowNew = await capacity(db, lane, false, true);
-      const next = await db.editorialJob.findFirst({
-        where: { mode, category: lane.category, state: { in: ['queued', 'retry'] }, dueAt: { lte: new Date() },
-          ...(allowNew ? {} : { articleId: { not: null } }) },
-        orderBy: [{ score: 'desc' }, { dueAt: 'asc' }, { id: 'asc' }],
-      });
+      const next = await this.nextJob(lane, allowNew);
       if (!next) break;
       const lease = randomUUID();
       const claim = await db.editorialJob.updateMany({ where: jobWhere(next), data: {
@@ -143,6 +139,24 @@ export class AutoPublisher implements OnApplicationBootstrap {
         await this.failure(job, error);
       }
     }
+  }
+
+  private async nextJob(lane: Lane, allowNew: boolean) {
+    const db = this.store.db;
+    const now = new Date();
+    const where = { mode, category: lane.category, state: { in: ['queued', 'retry'] }, dueAt: { lte: now },
+      ...(allowNew ? {} : { articleId: { not: null } }) };
+    const oldest = await db.editorialJob.findFirst({ where, orderBy: [{ score: 'desc' }, { dueAt: 'asc' }, { id: 'asc' }] });
+    if (!oldest) return oldest;
+    const tied = await db.editorialJob.findMany({ where: { ...where, score: oldest.score }, orderBy: [{ dueAt: 'asc' }, { id: 'asc' }] });
+    const eligible = tied;
+    if (eligible.length < 2) return oldest;
+    const coverage = await db.report.findMany({
+      where: { mode, via: googleVia, sortAt: { gte: new Date(now.getTime() - day), lte: now },
+        searchable: { in: eligible.map(job => normalize(job.headline)) } },
+      distinct: ['searchable'], select: { searchable: true },
+    });
+    return eligible.find(job => coverage.some(row => row.searchable === normalize(job.headline))) ?? oldest;
   }
 
   private async finish(job: EditorialJob, state: string, reason: string, dueAt = new Date()) {
@@ -172,39 +186,40 @@ export class AutoPublisher implements OnApplicationBootstrap {
 
   private async publish(job: EditorialJob, lane: Lane) {
     const db = this.store.db;
-    const reports = await db.report.findMany({ where: { id: { in: job.reportIds }, mode, source: { enabled: true } },
-      include: { source: true }, orderBy: [{ sortAt: 'desc' }, { id: 'asc' }] });
-    if (!reports.length || reports[0].sortAt.getTime() < Date.now() - day) return this.finish(job, 'held', 'خارج از بازه انتشار');
+    const reports = (await db.report.findMany({ where: { id: { in: job.reportIds }, mode, ...directWire, source: { enabled: true } },
+      include: { source: true, capture: { select: { status: true, fingerprint: true } } }, orderBy: [{ sortAt: 'desc' }, { id: 'asc' }] })).filter(directReport);
+    if (!reports.length || reports[0].sortAt.getTime() < Date.now() - day) return this.finish(job, 'held', 'گزارش مستقیم واجد شرایط در بازه انتشار موجود نیست');
     if (evidenceKey(reports) !== job.fingerprint) return this.finish(job, 'held', 'اطلاعات منبع تغییر کرد');
     const previous = job.articleId ? await db.article.findUnique({ where: { id: job.articleId } }) : null;
     if (job.articleId && (!previous?.auto || previous.owned || !previous.visible)) return this.finish(job, 'owned', 'در اختیار دبیر');
-    const ranked = reports.slice().sort((a, b) => Number(hasText(b)) - Number(hasText(a)));
+    const ranked = reports.slice().sort((a, b) => Number(hasVerifiedReporting(b)) - Number(hasVerifiedReporting(a)) || Number(hasLead(b)) - Number(hasLead(a)));
     const material = independent(ranked);
-    await Promise.all(material.map(async item => {
-      if (!canEnrich(item)) return;
-      const extra = await article(item.url, item.title, AbortSignal.timeout(5500));
-      if (extra.excerpt.length > item.summary.length) item.summary = extra.excerpt;
-      if (!item.imageUrl && extra.imageUrl) item.imageUrl = extra.imageUrl;
-    }));
-    const decision = evaluate(reports, lane, Date.now());
-    if (decision.state !== 'queued') return this.finish(job, decision.state, decision.reason, new Date(Date.now() + 60 * minute));
-    if (previous && previous.format !== 'flash' && decision.format === 'flash') return this.finish(job, 'held', 'در انتظار اطلاعات تکمیلی');
+    const settings = await readPresentation(db);
+    const preference = previous && settings.articleFormat === 'quick' ? 'evidence' : settings.articleFormat;
+    const decision = evaluate(reports, lane, Date.now(), preference);
+    if (previous && (decision.state !== 'queued' || decision.format === 'flash')) {
+      return this.finish(job, 'unchanged', 'در انتظار اطلاعات تکمیلی', recheckAt());
+    }
+    if (decision.state !== 'queued') return this.finish(job, decision.state, decision.reason, recheckAt());
     const reserve = () => this.store.locked(async tx => {
       if (!await capacity(tx, lane, !!previous, true) || !await tx.editorialJob.count({ where: { id: job.id, lease: job.lease } })) throw new Deferred();
+      await tx.editorialJob.updateMany({ where: { id: job.id, lease: job.lease, state: 'working' },
+        data: { dueAt: new Date(Date.now() + 5 * minute) } });
       await record(tx, job, 'call');
     });
     const operation = aiOperation('desk', previous ? { kind: 'article', id: previous.id } : undefined);
-    const copy = await this.writer.write(material, decision.format, decision.score, thresholds.high, previous, operation, reserve);
+    const copy = await this.writer.write(material, decision.format, decision.score, thresholds.high, previous, operation, reserve, settings);
     await db.editorialControl.updateMany({ where: { id: controlId, blockedUntil: { lte: new Date() } },
       data: { blockedUntil: null, problem: null } });
     if (copy.held) return this.finish(job, copy.reject ? 'rejected' : 'held', copy.reject ? 'نامرتبط یا تکراری' : 'شواهد ناکافی، متناقض یا بدون تحول تازه');
-    if (previous && normalize(previous.body) === normalize(copy.data.body)) return this.finish(job, 'unchanged', 'بدون تغییر محتوایی');
+    if (previous && normalize([previous.headline, previous.lead, previous.body].join(' ')) ===
+      normalize([copy.data.headline, copy.data.lead, copy.data.body].join(' '))) return this.finish(job, 'unchanged', 'بدون تغییر محتوایی', recheckAt());
     const articleId = await this.store.locked(async tx => {
       if (!await tx.editorialJob.count({ where: { id: job.id, lease: job.lease, state: 'working' } })) return;
       if (!await capacity(tx, lane, !!previous, false)) throw new Deferred();
-      const latest = await tx.report.findMany({ where: { mode, id: { in: job.reportIds }, source: { enabled: true } },
-        include: { source: true }, orderBy: [{ sortAt: 'desc' }, { id: 'asc' }] });
-      if (evidenceKey(latest) !== job.fingerprint) throw new Deferred();
+      const latest = await tx.report.findMany({ where: { mode, ...directWire, id: { in: job.reportIds }, source: { enabled: true } },
+        include: { source: true, capture: { select: { status: true, fingerprint: true } } }, orderBy: [{ sortAt: 'desc' }, { id: 'asc' }] });
+      if (evidenceKey(latest.filter(directReport)) !== job.fingerprint) throw new Deferred();
       const duplicate = await tx.article.findFirst({ where: { mode, id: { not: previous?.id ?? '' },
         OR: [{ reportIds: { hasSome: job.reportIds } }, { headline: copy.data.headline, publishedAt: { gte: new Date(Date.now() - day) } }] },
         select: { id: true } });
@@ -213,8 +228,15 @@ export class AutoPublisher implements OnApplicationBootstrap {
         await record(tx, job, 'duplicate');
         return;
       }
-      const format = previous ? 'developing' : decision.format;
-      const data = { ...copy.data, format };
+      const format = previous && previous.format !== 'flash' ? 'developing' : decision.format;
+      const archived = settings.sourceImage && !previous?.image ? await tx.sourceCapture.findFirst({
+        where: { reportId: { in: copy.data.reportIds }, photoHash: { not: null } },
+        select: { photo: { select: { data: true } }, metadata: true }, orderBy: { reportId: 'asc' },
+      }) : null;
+      const metadata = archived?.metadata as { caption?: string; alt?: string } | null;
+      const data = { ...copy.data, format, ...(archived?.photo ? {
+        image: archived.photo.data, alt: metadata?.alt ?? '', caption: metadata?.caption ?? '',
+      } : {}) };
       const published = previous
         ? await tx.article.update({ where: { id: previous.id, updatedAt: previous.updatedAt, visible: true, owned: false },
             data: { ...data, revisedAt: new Date() } })
@@ -222,18 +244,13 @@ export class AutoPublisher implements OnApplicationBootstrap {
       const action = previous ? 'updated' : 'published';
       const reason = previous ? 'اطلاعات جدید منتشر شد' : 'انتشار خودکار';
       await tx.editorialJob.update({ where: { id: job.id }, data: { state: 'published', format, lease: null, articleId: published.id,
-        reason, headline: published.headline, attempts: 0 } });
+        reason, headline: published.headline, attempts: 0, dueAt: format === 'flash' ? recheckAt() : new Date() } });
       await record(tx, job, action, reason, previous ?? published);
+      await tx.editorialLog.create({ data: { mode, category: job.category, jobId: job.id,
+        action: 'quality', detail: copy.quality.corrected ? 'بازنویسی پس از بازبینی' : copy.quality.reviewed ? 'بازبینی مستقل' : 'بررسی شواهد',
+        snapshot: copy.quality } });
       return published.id;
     });
     if (articleId) await this.ai.recordWork(operation, previous ? 'update' : 'publication', { kind: 'article', id: articleId });
   }
-}
-
-function hasText(item: Candidate) {
-  return Math.max(item.summary.trim().length, item.text.trim().length) >= 100;
-}
-
-function canEnrich(item: Candidate) {
-  return !hasText(item) && item.source.kind !== 'SOCIAL' && hostMatches(item.url, item.source.site);
 }

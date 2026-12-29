@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Patch, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Patch, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { PhotoReferences } from './photo-references';
 import { ApiBody, ApiConsumes, ApiOkResponse, ApiProduces, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
@@ -7,9 +7,11 @@ import { Type } from 'class-transformer';
 import { ValidateNested, ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { leadImageModels, type FeedFilters, type ImageOptions, type SourceKind, type WritingMode } from '../../../../packages/shared/src';
 import { NewsAI } from './ai';
+import { SourceCaptureService } from './source-capture';
 import { Collection } from './collection';
 import { Database, mode, reviewer } from './database';
 import { NewsService, reportView } from './news.service';
+import { googleVia } from './source-provenance';
 
 const flags = ['unread', 'bookmarks', 'breaking'] as const;
 const kinds = ['LOCAL', 'SOCIAL', 'INTERNATIONAL', 'DISCOVERY', 'WORLD', 'MANUAL'] as const;
@@ -125,7 +127,7 @@ const title = (value: string) => {
 export class NewsController {
   constructor(
     private readonly news: NewsService, private readonly db: Database,
-    private readonly collector: Collection, private readonly ai: NewsAI, private readonly images: DraftImages, private readonly photos: PhotoReferences,
+    private readonly collector: Collection, private readonly ai: NewsAI, private readonly images: DraftImages, private readonly photos: PhotoReferences, private readonly captures: SourceCaptureService,
   ) {}
 
   @Get('status') status() { return this.news.status(this.ai.configured); }
@@ -146,6 +148,14 @@ export class NewsController {
   }
   @Post('reports') manual(@Body() body: ManualBody) { return this.news.manual({ ...body, title: title(body.title) }); }
   @Get('reports/:id') report(@Param('id') id: string) { return this.news.report(id); }
+  @Post('reports/:id/capture/retry') retryCapture(@Param('id') id: string) { return this.captures.select(id, 'retry'); }
+  @Post('reports/:id/capture/archive') archiveCapture(@Param('id') id: string) { return this.captures.select(id, 'archive'); }
+  @Get('reports/:id/capture/photo') async capturedPhoto(@Param('id') id: string) {
+    const capture = await this.db.sourceCapture.findFirst({ where: { reportId: id, report: { mode } },
+      select: { photo: { select: { mime: true, data: true } } } });
+    if (!capture?.photo) throw new NotFoundException('تصویر پیدا نشد');
+    return new StreamableFile(Buffer.from(capture.photo.data), { type: capture.photo.mime });
+  }
   @Patch('reports/:id') state(@Param('id') id: string, @Body() body: StateBody) { return this.news.state(id, body); }
   @Post('reports/:id/translate') translate(@Param('id') id: string) { return this.ai.translate(id); }
 
@@ -171,7 +181,7 @@ export class NewsController {
   }
   @Get('alerts') async alerts() {
     const rows = await this.db.alert.findMany({
-      where: { watch: { mode, userId: reviewer } },
+      where: { watch: { mode, userId: reviewer }, report: { via: { not: googleVia } } },
       include: { watch: true, report: { include: { source: true, states: { where: { userId: reviewer } } } } },
       orderBy: { createdAt: 'desc' }, take: 100,
     });

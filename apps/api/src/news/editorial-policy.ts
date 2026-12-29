@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { Report, Source } from '@prisma/client';
 import { canonicalUrl, normalize, similarity } from './content';
+import type { Presentation } from '../../../../packages/shared/src';
 
-export type Candidate = Report & { source: Source };
+export type Candidate = Report & { source: Source; capture?: { status: string; fingerprint: string | null } | null };
 export const minute = 60_000;
 export const day = 1440 * minute;
 function limit(name: string, fallback: number) {
@@ -29,7 +30,24 @@ const breaking = /فوری|تعطیلی سراسری|بسته شدن تنگه|ا
 const wired = /\b(reuters|associated press|bloomberg|afp)\b|رویترز|بلومبرگ|آسوشیتدپرس/i;
 
 export function evidenceKey(items: Candidate[]) {
-  return createHash('sha256').update(JSON.stringify(items.map(r => [r.id, r.title, r.summary, r.text, r.url, r.editorBreaking, r.sourceBreaking, tier(r.sourceId)]))).digest('hex');
+  return createHash('sha256').update(JSON.stringify(items.map(r => [r.id, r.title, r.summary, r.text, r.url, r.via, r.editorBreaking, r.sourceBreaking, r.capture?.status, r.capture?.fingerprint, tier(r.sourceId)]))).digest('hex');
+}
+
+type ReportText = { title: string; summary: string; text: string };
+
+export function hasLead(report: ReportText) {
+  const headline = normalize(report.title);
+  return [report.summary, report.text].some(value => normalize(value).replace(headline, '').trim().length >= 40);
+}
+
+export function hasReporting(report: ReportText) {
+  const headline = normalize(report.title);
+  const paragraphs = [...new Set(report.text.split(/\n+/).map(normalize))].filter(p => p !== headline && p.length >= 40);
+  return paragraphs.length >= 2 && paragraphs.join(' ').length >= 120;
+}
+
+export function hasVerifiedReporting(report: Candidate) {
+  return report.capture?.status === 'complete' && hasLead(report) && !!report.text.trim();
 }
 
 // One vote per origin. Reprints, explicit forwards and linked reports are dependent.
@@ -52,17 +70,20 @@ export function independent(items: Candidate[]) {
   return choices;
 }
 
-export function evaluate(items: Candidate[], lane: Lane, now: number) {
+export const isEconomic = (text: string) => macro.test(text) || economy.test(text);
+
+export function evaluate(items: Candidate[], lane: Lane, now: number, preference: Presentation['articleFormat'] = 'evidence') {
   const material = independent(items);
   const text = items.map(r => r.title + ' ' + r.summary + ' ' + r.text.slice(0, 400)).join(' ');
-  const relevant = macro.test(text) || economy.test(text);
+  const relevant = isEconomic(text);
   const urgent = items.some(r => r.editorBreaking ?? (r.sourceBreaking || breaking.test(r.title)));
   const age = Math.max(0, now - items[0].sortAt.getTime());
   const credibility = Math.max(...material.map(r => ({ A: 15, B: 10, C: 0 })[tier(r.sourceId)]));
   const score = (macro.test(text) ? 30 : relevant ? 22 : 0) + (lane.category === 'iran' || domestic.test(text) ? 20 : 10)
     + Math.max(0, 15 - Math.floor(age / (90 * minute))) + credibility + (material.length > 1 ? 10 : 0) + (urgent ? 10 : 0);
-  const substantial = items.some(r => Math.max(r.text.trim().length, r.summary.trim().length) >= 100);
-  const format = substantial ? 'article' : 'flash';
+  const substantial = material.some(hasVerifiedReporting);
+  const fullArticle = preference === 'standard' || preference === 'detailed';
+  const format = preference === 'quick' || (!fullArticle && !substantial && urgent) ? 'flash' : 'article';
   const priority = urgent || score >= thresholds.urgent;
   const dueAt = new Date(items.at(-1)!.sortAt.getTime() + (priority ? 0 : lane.delay * minute));
   const result = (state: string, reason: string) => ({ state, reason, score, format, dueAt });
@@ -70,7 +91,8 @@ export function evaluate(items: Candidate[], lane: Lane, now: number) {
   if (!items.some(r => normalize(r.title).split(' ').length >= 4)) return result('held', 'تیتر مبهم است');
   if (score < thresholds.normal) return result('held', 'اولویت پایین');
   if (!credibility && material.length < 2) return result('held', 'نیازمند تأیید مستقل');
-  if (!substantial && material.length < 2 && (credibility < 15 || score < thresholds.high)) {
+  if ((format === 'article' && !substantial) ||
+      (format === 'flash' && ((!substantial && (!urgent || material.every(report => report.capture?.status === 'pending'))) || score < thresholds.high || !material.some(hasLead) || (material.length < 2 && credibility < 15)))) {
     return result('held', 'در انتظار متن یا منبع مستقل');
   }
   return result('queued', priority ? 'فوری' : score >= thresholds.high ? 'اولویت بالا' : 'اولویت عادی');

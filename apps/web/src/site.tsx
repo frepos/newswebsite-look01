@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ComponentType, ReactNode } from 'react';
 import { skin00 } from './skin00';
+import { useSiteFont } from './site-typography';
 import { skin01 } from './skin01';
 import { skin02 } from './skin02';
 import { siteApi, useSite, type Category, type FullStory, type Site, type Story } from './site-api';
@@ -17,6 +18,8 @@ type StoryPage = { items: Story[]; next: string | null };
 
 export function SiteHome({ category }: { category?: string }) {
   const site = useSite<Site>();
+  const font = site.data?.font ?? 'font-default';
+  useSiteFont(font);
   const section = site.data?.skin === 'skin02' ? 'iran' : category;
   const stories = useInfiniteQuery({
     queryKey: ['site', 'feed', section], initialPageParam: '', enabled: !!site.data,
@@ -38,14 +41,21 @@ export function SiteHome({ category }: { category?: string }) {
       {stories.isFetchingNextPage ? loading : 'خبرهای بیشتر'}
     </button>
   </div>;
-  return <Home categories={site.data.categories} category={section} stories={items} more={more}
-    note={items.length ? undefined : stories.error?.message ?? (stories.isPending ? loading : 'هنوز خبری منتشر نشده است.')} />;
+  return <div className="site-presentation" data-site-font={font}>
+    <Home categories={site.data.categories} category={section} stories={items} more={more}
+      note={items.length ? undefined : stories.error?.message ?? (stories.isPending ? loading : 'هنوز خبری منتشر نشده است.')} />
+  </div>;
 }
 
 export function SiteArticle({ id }: { id: string }) {
   const site = useSite<Site>();
+  const font = site.data?.font ?? 'font-default';
+  useSiteFont(font);
   const story = useSite<FullStory>('/articles/' + encodeURIComponent(id));
   if (!site.data) return <p>{site.error?.message ?? loading}</p>;
   const { Article } = skins[site.data.skin] ?? skin01;
-  return <Article categories={site.data.categories} story={story.error ? undefined : story.data} note={story.error?.message ?? (story.isPending ? loading : undefined)} />;
+  return <div className="site-presentation" data-site-font={font}>
+    <Article categories={site.data.categories} story={story.error ? undefined : story.data}
+      note={story.error?.message ?? (story.isPending ? loading : undefined)} />
+  </div>;
 }

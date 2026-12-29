@@ -54,6 +54,17 @@ export function ReportReader({ report, onEvent, onOpen, onGenerate, onState, sta
   const composing = useWorkspace(state => Boolean(state.composition));
   const notify = useWorkspace(state => state.notify);
   const translate = useNewsMutation<{ translation: string }, undefined>('/reports/' + report.id + '/translate');
+  const retryCapture = useNewsMutation('/reports/' + report.id + '/capture/retry');
+  const archiveCapture = useNewsMutation('/reports/' + report.id + '/capture/archive');
+  const capture = report.capture;
+  const originalTitle = capture?.metadata?.title || report.title;
+  const bodyParagraphs = report.text.trim() ? report.text.trim().split(/\n{2,}/) : [];
+  const lead = report.summary.trim();
+  const collapseSpaces = (text: string) => text.replace(/\s+/g, ' ');
+  if (lead && collapseSpaces(bodyParagraphs[0] ?? '') === collapseSpaces(lead)) bodyParagraphs.shift();
+  const captureStatus: Record<string, string> = { pending: 'در صف دریافت', complete: 'متن کامل دریافت شد',
+    partial: 'متن ناقص', excerpt: 'فقط خلاصه', failed: 'خطای دریافت', blocked: 'دسترسی محدود' };
+  const imageUrl = capture?.photoHash ? '/api/v1/news/reports/' + report.id + '/capture/photo?v=' + capture.photoHash : report.imageUrl;
   const translation = translate.data?.translation ?? report.translation;
   const tabs = [
     { id: 'text', label: 'متن خبر', icon: FileText }, { id: 'lineage', label: 'ریشه‌یابی', icon: Network },
@@ -91,19 +102,27 @@ export function ReportReader({ report, onEvent, onOpen, onGenerate, onState, sta
             {report.demo && <span className="badge neutral">نمایشی</span>}
           </div>
         </div>
-        <h2 dir="auto">{report.title}</h2>
+        <h2 dir="auto">{originalTitle}</h2>
+        {capture?.metadata?.author && <div className="article-facts"><span>نویسنده</span><b dir="auto">{capture.metadata.author}</b></div>}
+        {capture && <div className="article-facts"><span>{captureStatus[capture.status] ?? capture.status}</span>{capture.capturedAt && <time dateTime={capture.capturedAt}>{datetime(capture.capturedAt)}</time>}</div>}
         {translation && <p className="translation" dir="rtl"><Languages size={17} />{translation}</p>}
-        {report.summary && report.summary !== report.title && <p className="article-lead" dir="auto">{report.summary}</p>}
+        {lead && lead !== originalTitle && <p className="article-lead" dir="auto">{lead}</p>}
         <div className="article-links">
           {safeLink(report.url) && <a className="button button-default" href={report.url} target="_blank" rel="noreferrer">مشاهده منبع<ArrowUpLeft size={15} /></a>}
           {report.language !== 'fa' && !translation && <Button onClick={() => translate.mutate(undefined)} disabled={!ai || translate.isPending} title={ai ? undefined : 'ارائه‌دهنده هوش مصنوعی را در تنظیمات فعال کنید'}><Languages size={15} />{translate.isPending ? 'در حال ترجمه…' : 'ترجمه تیتر'}</Button>}
+          {(capture || (!report.demo && report.via === 'RSS' && ['LOCAL', 'INTERNATIONAL'].includes(report.source.kind))) && <>
+            <Button variant="ghost" disabled={retryCapture.isPending} onClick={() => retryCapture.mutate(undefined)}>دریافت دوباره منبع</Button>
+            <Button variant="ghost" disabled={archiveCapture.isPending || capture?.editorSelected} onClick={() => archiveCapture.mutate(undefined)}>{capture?.editorSelected ? 'انتخاب‌شده برای بایگانی' : 'بایگانی منبع'}</Button>
+          </>}
           <Button variant="ghost" onClick={onGenerate}><Sparkles size={15} />{composing ? 'افزودن به خبر در حال نگارش' : 'ایجاد خبر از این مطلب'}</Button>
         </div>
         {translate.isError && <p className="error-text">{translate.error.message}</p>}
-        {report.imageUrl && <figure hidden={!imageLoaded} className="article-image"><img src={report.imageUrl} alt={report.demo ? 'نمای شهر تهران' : ''} onLoad={() => setImageLoaded(true)} onError={() => setImageLoaded(false)} referrerPolicy="no-referrer" />
+        {(retryCapture.error || archiveCapture.error) && <p className="error-text">{(retryCapture.error ?? archiveCapture.error)?.message}</p>}
+        {imageUrl && <figure hidden={!imageLoaded} className="article-image"><img src={imageUrl} alt={report.demo ? 'نمای شهر تهران' : capture?.metadata?.alt ?? ''} onLoad={() => setImageLoaded(true)} onError={() => setImageLoaded(false)} referrerPolicy="no-referrer" />
           {report.demo && <figcaption>نمای تهران · <a href="https://commons.wikimedia.org/wiki/File:North_of_Tehran_Skyline_view.jpg" target="_blank" rel="noreferrer">Ninara / Wikimedia Commons / CC BY-SA 3.0</a></figcaption>}</figure>}
+        {capture?.metadata?.caption && <p dir="auto">{capture.metadata.caption} {capture.metadata.credit}</p>}
         {report.access !== 'TEXT' && <div className="article-note"><FileText size={16} />{report.access === 'HEADLINE' ? 'این خوراک فقط تیتر را ارائه کرده است.' : 'این خوراک خلاصه مطلب را ارائه کرده است.'}</div>}
-        {report.text && report.text !== report.summary && <div className="article-body" dir="auto">{report.text.split(/\n{2,}/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>}
+        {bodyParagraphs.length > 0 && <div className="article-body" dir="auto">{bodyParagraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>}
         {report.forwardLabel && <div className="article-note"><Link2 size={17} /><span>{report.forwardLabel}</span>{report.forwardUrl && safeLink(report.forwardUrl) && <a href={report.forwardUrl} target="_blank" rel="noreferrer">پیوند بازنشر <ExternalLink size={13} /></a>}</div>}
         {report.media.filter(url => url !== report.imageUrl && safeLink(url)).length > 0 && <div className="article-media"><b>رسانه‌های پیوست</b>{report.media.filter(url => url !== report.imageUrl && safeLink(url)).map((url, index) => <a key={url} href={url} target="_blank" rel="noreferrer">پیوست {number(index + 1)} <ExternalLink size={13} /></a>)}</div>}
         <div className="article-facts"><span>دریافت در اتاق خبر</span><b>{datetime(report.observedAt)}</b></div>
@@ -114,6 +133,7 @@ export function ReportReader({ report, onEvent, onOpen, onGenerate, onState, sta
       {tab === 'lineage' && <div className="reader-inner"><Lineage event={report.event} onOpen={onOpen} individual={report} /></div>}
       {tab === 'compare' && <div className="reader-inner"><Comparison reports={report.event?.reports ?? [report]} initial={report.id} /></div>}
       {tab === 'revisions' && <div className="reader-inner"><h3>تغییرات مشاهده‌شده</h3>
+        {capture?.history.map(version => <div className="article-facts" key={version.id}><span>نسخهٔ دریافت‌شده</span><time>{datetime(version.capturedAt)}</time></div>)}
         {report.revisions.length ? <div className="revision-list">{report.revisions.map(revision => <details key={revision.id}><summary><History size={17} /><b dir="auto">{revision.title}</b><time>{datetime(revision.observedAt)}</time></summary><p dir="auto">{revision.text || revision.summary || revision.title}</p></details>)}</div>
           : <Empty icon={<History size={24} />} title="تغییری ثبت نشده است" description="نسخه‌های قبلی متن یا تیتر پس از دریافت تغییر در اینجا قرار می‌گیرند." />}
       </div>}

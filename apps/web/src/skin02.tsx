@@ -1,8 +1,8 @@
-import { StoryStatus } from './story-status';
+import { ArticleRevisionTime } from './article-revision-time';
 import { Link, Navigate } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 import type { Skin } from './site';
-import { imageUrl, storyParams, useSite, type FullStory, type Story } from './site-api';
+import { imageUrl, trySourceImageFallback, storyParams, useSite, type FullStory, type Story } from './site-api';
 import './skin02.css';
 
 // A reading edition: no navigation, and local (Iran) coverage only.
@@ -31,7 +31,7 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
 
 function Picture({ story, className }: { story: Story; className: string }) {
   if (!story.hasImage) return null;
-  return <img key={story.id} className={className} src={imageUrl(story)} alt={story.alt ?? ''} onError={event => { event.currentTarget.style.display = 'none'; }} />;
+  return <img key={story.id} className={className} src={imageUrl(story)} alt={story.alt ?? ''} onError={event => { if (!trySourceImageFallback(event.currentTarget, story)) event.currentTarget.style.display = 'none'; }} />;
 }
 
 function Lead({ story }: { story: Story }) {
@@ -39,8 +39,8 @@ function Lead({ story }: { story: Story }) {
   const full = useSite<FullStory>('/articles/' + story.id);
   const opening = full.data?.body.split(/\n+/).filter(Boolean).slice(0, 2) ?? [];
   return <article className="s2-lead">
-    <time dateTime={story.publishedAt}>{when(story.publishedAt)}</time>
-    <StoryStatus story={story} /><h1><Link to="/$section/$slug" params={storyParams(story)}>{story.headline}</Link></h1>
+    <time data-site-type="meta" dateTime={story.publishedAt}>{when(story.publishedAt)}</time>
+    <h1 data-site-type="hero"><Link to="/$section/$slug" params={storyParams(story)}>{story.headline}</Link></h1>
     <Picture story={story} className="s2-wide" />
     {story.lead && <p className="s2-standfirst">{story.lead}</p>}
     {opening.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
@@ -56,7 +56,7 @@ const Home: Skin['Home'] = ({ stories, note, more }) => {
       <ol className="s2-list">{rest.map((story, index) => <li key={story.id}>
         <span className="s2-number" aria-hidden="true">{number.format(index + 2)}</span>
         <div>
-          <StoryStatus story={story} /><h2><Link to="/$section/$slug" params={storyParams(story)}>{story.headline}</Link></h2>
+          <h2 data-site-type="feed"><Link to="/$section/$slug" params={storyParams(story)}>{story.headline}</Link></h2>
           <p>{story.lead}</p>
           <time dateTime={story.publishedAt}>{when(story.publishedAt)}</time>
         </div>
@@ -73,12 +73,12 @@ export const skin02: Skin = {
     if (story && story.category !== 'iran') return <Navigate to="/" search={{}} replace />;
     return <Frame title={story?.headline ?? 'خبر'}>
       {!story ? <p className="s2-note" role="status">{note}</p> : <article className="s2-story">
-        <time dateTime={story.publishedAt}>{when(story.publishedAt)}</time>
-        <StoryStatus story={story} full />
-        <h1>{story.headline}</h1>
-        {story.lead && <p className="s2-standfirst">{story.lead}</p>}
+        <time data-site-type="meta" dateTime={story.publishedAt}>{when(story.publishedAt)}</time>
+        <ArticleRevisionTime value={story.revisedAt} />
+        <h1 data-site-type="headline">{story.headline}</h1>
+        {story.lead && <p data-site-type="lead" className="s2-standfirst">{story.lead}</p>}
         <Picture story={story} className="s2-wide" />
-        {story.body.split(/\n+/).filter(Boolean).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        {story.body.split(/\n+/).filter(Boolean).map((paragraph, index) => <p data-site-type="copy" key={index}>{paragraph}</p>)}
         {!!story.sources?.length && <p className="s2-sources">منبع خبر: {story.sources.map((source, index) => <span key={source.url}>{index ? '، ' : ''}<a href={source.url} target="_blank" rel="noreferrer">{source.name}</a></span>)}</p>}
         <Link to="/" search={{}} className="s2-more">بازگشت به صفحه نخست ←</Link>
       </article>}

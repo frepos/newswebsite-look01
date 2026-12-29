@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Copy, Download, Eye, FilePenLine, History, Image, Minus, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
+import type { PresentationSettings } from '@newsroom/shared';
 import type { ArchiveEntry, ArchivePage, Draft, DraftText, Report, ReportPage, Suggestion, WritingMode, ImageOptions } from '@newsroom/shared';
 import { api, prefix, useNewsMutation, useNewsQuery, useStatus, withQuery } from './api';
 import { Button, datetime, downloadText, Empty, Failure, IconButton, Modal, number, Select, useWorkspace, Waiting, type Composition } from './core';
@@ -86,6 +87,8 @@ export default function NewsMaker({ session, visible, sync }: { session: Composi
   const [confirm, setConfirm] = useState<'close' | 'replace'>();
   const [message, setMessage] = useState('');
   const status = useStatus();
+  const presentation = useNewsQuery<PresentationSettings>('/presentation', '/presentation', !session.draft);
+  const presetApplied = useRef(false);
   const configured = Boolean(status.data?.aiConfigured);
   const id = saved?.id ?? session.draft;
   const image = useDraftImage(id);
@@ -109,6 +112,14 @@ export default function NewsMaker({ session, visible, sync }: { session: Composi
     setIds(draft.sources.map(r => r.id));
   }
   useEffect(() => { if (initial.data && !saved) loadDraft(initial.data); }, [initial.data, saved]);
+  useEffect(() => {
+    if (presetApplied.current || id || !presentation.data) return;
+    presetApplied.current = true;
+    const { articleFormat, openingCredit, generatedImage, generatedImagesAvailable } = presentation.data;
+    setMode(openingCredit ? 'attributed' : articleFormat === 'evidence' ? 'standard' : articleFormat);
+    setLength(articleFormat === 'quick' ? 'short' : articleFormat === 'detailed' ? 'long' : 'medium');
+    setGenerateImage(generatedImage && generatedImagesAvailable);
+  }, [id, presentation.data]);
   useEffect(() => {
     if (!session.ids.length) return;
     setIds(previous => [...new Set([...previous, ...session.ids])].slice(0, 12));
@@ -185,16 +196,16 @@ export default function NewsMaker({ session, visible, sync }: { session: Composi
             <div className="writing-modes" role="group" aria-label="شیوه نگارش">
               {(Object.keys(modes) as WritingMode[]).map(key =>
                 <button type="button" key={key} aria-pressed={writingMode === key} disabled={busy}
-                  onClick={() => setMode(key)}>{modes[key]}</button>)}
+                  onClick={() => { presetApplied.current = true; setMode(key); }}>{modes[key]}</button>)}
             </div>
             <small>{hints[writingMode]}</small>
             <details><summary>تنظیمات تولید<ChevronDown size={15} /></summary><div className="settings-content">
           <label>لحن<Select value={tone} onChange={event => setTone(event.target.value)}><option value="neutral">خبری و بی‌طرف</option><option value="formal">رسمی</option><option value="plain">ساده و روشن</option></Select></label>
-          <label>طول خبر<Select value={length} onChange={event => setLength(event.target.value)}><option value="short">کوتاه</option><option value="medium">متوسط</option><option value="long">مفصل</option></Select></label>
+          <label>طول خبر<Select value={length} onChange={event => { presetApplied.current = true; setLength(event.target.value); }}><option value="short">کوتاه</option><option value="medium">متوسط</option><option value="long">مفصل</option></Select></label>
           <label>دستور تکمیلی<textarea rows={4} value={instructions} maxLength={2000} onChange={event => setInstructions(event.target.value)} placeholder="نکته‌های مورد تأکید تحریریه" /></label>
             </div></details>
           <label className="check image-option"><input type="checkbox" checked={generateImage} disabled={generation.isPending}
-            onChange={event => setGenerateImage(event.target.checked)} /><Image size={16} />تولید تصویر اصلی</label>
+            onChange={event => { presetApplied.current = true; setGenerateImage(event.target.checked); }} /><Image size={16} />تولید تصویر اصلی</label>
           {generateImage && <PhotoControls state={photos} />}
           {!configured && <p className="muted">اتصال هوش مصنوعی فعال نیست. می‌توانید دستی بنویسید.</p>}
           {configured && !ids.length && <p className="muted">برای تولید، یک منبع دارای متن یا خلاصه انتخاب کنید.</p>}

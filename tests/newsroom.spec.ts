@@ -55,6 +55,9 @@ test('adding a channel message while minimized keeps the text without calling AI
   await page.getByRole('button', { name: 'ایجاد خبر از این مطلب' }).click();
   await page.getByLabel('تیتر', { exact: true }).fill('عنوان آزمایشی');
   await page.getByRole('button', { name: 'کوچک‌سازی' }).click();
+  for (const toggle of await page.locator('.wire-caption button[aria-expanded]').all()) {
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  }
   await page.getByRole('button', { name: 'اکوایران', exact: true }).click();
   await page.locator('.channel-message').first().getByRole('button', { name: 'ایجاد خبر' }).click();
   await expect(page.locator('.material-item')).toHaveCount(2);
@@ -97,6 +100,7 @@ test('watches alert once and drafts work with a configured compatible endpoint',
   await page.goto('/adminpanel/news?report=' + demoReport);
   await page.getByRole('button', { name: 'ایجاد خبر از این مطلب' }).click();
   await expect(page.getByRole('heading', { name: 'منابع انتخاب‌شده' })).toBeVisible();
+  await page.getByRole('button', { name: 'استاندارد', exact: true }).click();
   await page.getByRole('button', { name: 'تولید با هوش مصنوعی' }).click();
   await expect(page.getByLabel('تیتر', { exact: true })).toHaveValue('پیش‌نویس تحریریه');
   const editor = page.getByRole('textbox', { name: 'متن خبر', exact: true });
@@ -127,6 +131,7 @@ test('lead image generation, preview, persistence, publishing, failure and delet
     const choice = page.getByLabel('تولید تصویر اصلی', { exact: true });
     await expect(choice).not.toBeChecked();
     await choice.check();
+    await page.getByRole('button', { name: 'استاندارد', exact: true }).click();
     await page.getByRole('button', { name: 'تولید با هوش مصنوعی' }).click();
     await expect(page.getByText('در حال تولید تصویر…')).toBeVisible();
     const title = page.getByLabel('تیتر', { exact: true });
@@ -272,6 +277,9 @@ test('manual writing, minimization, suggestions and archive', async ({ page }) =
   await page.getByLabel('تیتر', { exact: true }).fill(headline);
   await page.getByRole('textbox', { name: 'متن خبر', exact: true }).fill('متن خبر آزمایشی');
   await page.getByRole('button', { name: 'کوچک‌سازی' }).click();
+  for (const toggle of await page.locator('.wire-caption button[aria-expanded]').all()) {
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  }
   await expect(page.locator('.wire-source.active')).toHaveText(/ایرنا/);
   await page.locator('.resume-maker').click();
   await expect(page.getByLabel('تیتر', { exact: true })).toHaveValue(headline);
@@ -347,7 +355,7 @@ test('manual photo selection and provider text fallback', async ({ page, request
   await file.setInputFiles('apps/web/public/demo-tehran.jpg');
   await expect(page.locator('.photo-sample')).toContainText('عکس شما');
   await page.getByRole('button', { name: 'تولید با هوش مصنوعی' }).click();
-  await expect(page.locator('.image-panel img')).toBeVisible();
+  await expect(page.locator('.image-panel img')).toHaveJSProperty('naturalWidth', 1, { timeout: 12_000 });
   const path = prefix + '/drafts/' + new URL(page.url()).searchParams.get('draft') + '/image';
   const status = async () => (await request.get(path)).json();
   expect(await status()).toMatchObject({ model: 'gpt-image-1-mini', provenance: { method: 'reference', reference: { origin: 'upload' } } });

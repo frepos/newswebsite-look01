@@ -469,5 +469,4 @@ textarea { resize: vertical; }
 
 .site-more { display: grid; justify-items: center; gap: 8px; padding: 24px 0; }
 .site-more button { font: inherit; font-weight: 700; padding: 8px 24px; border: 1px solid currentColor; border-radius: 6px; cursor: pointer; }
-.story-status { display: inline-flex; flex-wrap: wrap; gap: .75em; align-items: center; font-size: .85rem; margin-inline-end: .5em; }
-.story-status strong { color: #8b370d; background: #fff0d6; padding: 2px 7px; border-radius: 4px; }
+.article-revision-time { display: block; font-size: .85rem; }

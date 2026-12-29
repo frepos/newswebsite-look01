@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
-import { leadImageModel, type PhotoReference } from '@newsroom/shared';
+import { leadImageModel, type ImageOptions, type PhotoReference } from '@newsroom/shared';
 import { api, useNewsMutation } from './api';
 import { Button, Select, useWorkspace } from './core';
 
@@ -22,7 +22,7 @@ export function usePhotoOptions(ids: string[], enabled: boolean) {
   const photos = [...(upload.data ? [upload.data] : []), ...(results.data ?? [])];
   const selected = photos.find(p => p.id === selection);
   const current = selection === 'none' ? undefined : selected ?? results.data?.[0];
-  const options = { imageModel: leadImageModel, referenceId: current?.id ?? (selection === 'none' ? 'none' : 'auto') };
+  const options = { imageModel: leadImageModel, referenceId: current?.id ?? (selection === 'none' ? 'none' : 'auto') } satisfies ImageOptions;
   return { choose, selection, options, current, results, photos, upload };
 }
 

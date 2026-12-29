@@ -4,6 +4,8 @@ import { mode } from './database';
 import { AIProvider } from './ai-provider';
 import { controlId, EditorialStore, usage } from './editorial-store';
 import { day, lanes, tier } from './editorial-policy';
+import { directWire, googleVia } from './source-provenance';
+import { automaticEnabled } from './presentation-settings';
 
 class PauseBody {
   @IsBoolean() paused!: boolean;
@@ -26,30 +28,36 @@ export class DeskController {
     const filter = state === 'visible'
       ? { articleId: { in: (await db.article.findMany({ where: visible, select: { id: true } })).map(a => a.id) } }
       : { state: state || undefined };
-    const [control, counts, rows, sections, incoming, events, visibleCount] = await Promise.all([
+    const [automatic, control, counts, rows, sections, incoming, events, visibleCount, captureCounts, archiveAssets] = await Promise.all([
+      automaticEnabled(db),
       db.editorialControl.findUnique({ where: { id: controlId } }),
       db.editorialJob.groupBy({ by: ['state'], where: scope, _count: true }),
       db.editorialJob.findMany({ where: { ...scope, ...filter },
         orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], take: 21, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}) }),
       Promise.all(lanes.map(async lane => ({ ...lane, used: await usage(db, lane.category) }))),
-      db.report.count({ where: { mode, collections: { has: 'feed' }, sections: { has: 'economy' }, observedAt: { gte: since } } }),
+      db.report.count({ where: { mode, ...(mode === 'live' ? directWire : {}), collections: { has: 'feed' },
+        sections: { has: 'economy' }, observedAt: { gte: since } } }),
       db.editorialJob.count({ where: { mode, createdAt: { gte: since } } }),
       db.article.count({ where: visible }),
+      db.sourceCapture.groupBy({ by: ['status'], where: { report: { mode, observedAt: { gte: since } } }, _count: true }),
+      db.$queryRaw<{ count: bigint; bytes: bigint }[]>`SELECT COUNT(*) AS count, COALESCE(SUM(octet_length(data)), 0) AS bytes FROM "SourcePhoto"`,
     ]);
     const page = rows.slice(0, 20);
     const [articles, reports] = await Promise.all([
       db.article.findMany({ where: { mode, id: { in: page.flatMap(j => j.articleId ?? []) } },
         select: { id: true, headline: true, format: true, visible: true, promoted: true, owned: true, auto: true, publishedAt: true } }),
       db.report.findMany({ where: { mode, id: { in: page.flatMap(j => j.reportIds) } },
-        select: { id: true, sourceId: true, title: true, url: true, source: { select: { name: true } } } }),
+        select: { id: true, sourceId: true, title: true, url: true, via: true, capture: { select: { status: true } }, source: { select: { name: true } } } }),
     ]);
-    return { configured: this.ai.configured, control, sections, incoming, events,
+    return { configured: this.ai.configured, automatic, control, sections, incoming, events,
+      captures: Object.fromEntries(captureCounts.map(row => [row.status, row._count])),
+      archive: { photos: Number(archiveAssets[0]?.count ?? 0), photoBytes: Number(archiveAssets[0]?.bytes ?? 0) },
       counts: { ...Object.fromEntries(counts.map(c => [c.state, c._count])), visible: visibleCount },
       items: page.map(job => ({
         id: job.id, category: job.category, headline: job.headline, state: job.state, reason: job.reason, score: job.score,
         dueAt: job.dueAt, format: job.format, updatedAt: job.updatedAt, articleId: job.articleId,
         article: articles.find(a => a.id === job.articleId),
-        reports: reports.filter(r => job.reportIds.includes(r.id)).map(r => ({ ...r, tier: tier(r.sourceId) })),
+        reports: reports.filter(r => job.reportIds.includes(r.id)).map(r => ({ ...r, tier: r.via === googleVia ? googleVia : tier(r.sourceId) })),
       })), next: rows.length > 20 ? page.at(-1)?.id : null };
   }
 

@@ -11,6 +11,13 @@ model User {
   preferences Json
   states      NewsState[]
 }
+model PromptOverride {
+  id        String   @id
+  sections  Json
+  version   Int
+  updatedAt DateTime @updatedAt
+}
+
 model Source {
   id        String     @id
   name      String
@@ -73,6 +80,7 @@ model Report {
   event          Event?       @relation(fields: [eventId], references: [id], onDelete: SetNull)
   states         NewsState[]
   revisions      Revision[]
+  capture        SourceCapture?
   outgoing       Evidence[]   @relation("evidenceFrom")
   incoming       Evidence[]   @relation("evidenceTo")
   alerts         Alert[]
@@ -80,6 +88,42 @@ model Report {
   @@index([mode, sortAt, id])
   @@index([mode, observedAt])
   @@index([eventId, sortAt])
+}
+model SourceCapture {
+  reportId String @id
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  status String @default("pending")
+  attempts Int @default(0)
+  dueAt DateTime?
+  lease String?
+  capturedAt DateTime?
+  fingerprint String?
+  metadata Json?
+  html Bytes?
+  archiveDay String?
+  archiveSelected Boolean @default(false)
+  editorSelected Boolean @default(false)
+  publishedSource Boolean @default(false)
+  photoHash String?
+  photo SourcePhoto? @relation(fields: [photoHash], references: [hash])
+  versions SourceCaptureVersion[]
+  @@index([dueAt])
+  @@index([archiveDay])
+}
+model SourceCaptureVersion {
+  id String @id @default(cuid())
+  reportId String
+  capture SourceCapture @relation(fields: [reportId], references: [reportId], onDelete: Cascade)
+  capturedAt DateTime
+  fingerprint String
+  snapshot Json
+  @@index([reportId, capturedAt])
+}
+model SourcePhoto {
+  hash String @id
+  mime String
+  data Bytes
+  captures SourceCapture[]
 }
 model Event {
   id        String   @id @default(cuid())
@@ -224,8 +268,20 @@ model Article {
   @@index([mode, category, publishedAt])
 }
 model SiteSetting {
-  id   String @id
-  skin String
+  id               String  @id
+  skin             String
+  font             String  @default("font-default")
+  aiPreset         String  @default("auto-attributed")
+  automatic        Boolean @default(true)
+  openingCredit    Boolean @default(true)
+  articleFormat    String  @default("evidence")
+  sourceImage      Boolean @default(true)
+  generatedImage   Boolean @default(false)
+  writingModel     String  @default("gpt-6.2-sol")
+  translationModel String  @default("gpt-6.2-sol")
+  archiveIran      Int @default(40)
+  archiveWorld     Int @default(25)
+  reviewSample     Int @default(10)
 }
 
 model EditorialJob {

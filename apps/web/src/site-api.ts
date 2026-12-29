@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
+import type { Presentation } from '@newsroom/shared';
 
 export interface Category { id: string; title: string }
-export interface Site { skin: string; skins: string[]; categories: Category[] }
-export interface Story { format: 'article' | 'flash' | 'developing'; revisedAt: string | null; id: string; category: string; headline: string; lead: string; alt: string; caption: string; publishedAt: string; hasImage: boolean; imageUrl?: string | null; sources?: { name: string; url: string }[] }
+export interface Site { skin: string; font?: Presentation['font']; skins: string[]; categories: Category[] }
+export interface Story { format: 'article' | 'flash' | 'developing'; revisedAt: string | null; id: string; category: string; headline: string; lead: string; alt: string; caption: string; publishedAt: string; hasImage: boolean; hasStoredImage?: boolean; imageUrl?: string | null; updatedAt?: string; sources?: { name: string; url: string }[] }
 export interface FullStory extends Story { body: string; updatedAt: string }
 
 export async function siteApi<T>(path = '', method = 'GET', body?: object): Promise<T> {
@@ -20,4 +21,13 @@ export function storyParams(story: { id: string; headline: string }) {
   return { section: newsSection, slug: words + '-' + shortId(story.id) };
 }
 export const useSite = <T,>(path = '') => useQuery({ queryKey: ['site', path], queryFn: () => siteApi<T>(path), refetchInterval: 30_000 });
-export const imageUrl = (story: Story) => story.imageUrl || '/api/v1/site/articles/' + story.id + '/image?v=' + encodeURIComponent((story as FullStory).updatedAt ?? story.publishedAt);
+export const imageUrl = (story: Story) => {
+  const stored = '/api/v1/site/articles/' + story.id + '/image?v=' + encodeURIComponent(story.updatedAt ?? story.publishedAt);
+  return story.hasStoredImage ? stored : story.imageUrl || stored;
+};
+
+export function trySourceImageFallback(image: HTMLImageElement, story: Story) {
+  if (!story.hasStoredImage || !story.imageUrl || image.getAttribute('src') === story.imageUrl) return false;
+  image.src = story.imageUrl;
+  return true;
+}

@@ -1,4 +1,7 @@
 import 'reflect-metadata';
+import { NewsAdminController } from './news/news-admin.controller';
+import { PromptStore } from './news/prompt-store';
+import { PublisherPolicies } from './news/publisher-policies';
 import { Module, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -9,10 +12,12 @@ import { NewsAiUsage } from './news/ai-usage';
 import { AiUsageController } from './news/ai-usage.controller';
 import { PhotoReferences } from './news/photo-references';
 import { DraftImages } from './news/draft-images';
+import { SourceCaptureService } from './news/source-capture';
 import { Collection } from './news/collection';
 import { Database } from './news/database';
 import { NewsController } from './news/news.controller';
 import { SiteController } from './news/site.controller';
+import { PresentationController } from './news/presentation.controller';
 import { EditorialStore } from './news/editorial-store';
 import { EditorialWriter } from './news/editorial-writer';
 import { DeskController } from './news/desk.controller';
@@ -21,8 +26,8 @@ import { NewsService } from './news/news.service';
 
 @Module({
   imports: [ScheduleModule.forRoot()],
-  controllers: [NewsController, SiteController, DeskController, AiUsageController],
-  providers: [Database, Collection, NewsService, AIProvider, NewsAiUsage, PhotoReferences, DraftImages, NewsAI, EditorialStore, EditorialWriter, AutoPublisher],
+  controllers: [NewsController, SiteController, DeskController, AiUsageController, PresentationController, NewsAdminController],
+  providers: [Database, PromptStore, PublisherPolicies, Collection, SourceCaptureService, NewsService, AIProvider, NewsAiUsage, PhotoReferences, DraftImages, NewsAI, EditorialStore, EditorialWriter, AutoPublisher],
 })
 class AppModule {}
 

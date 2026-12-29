@@ -42,6 +42,20 @@ test('editorial controls, manual publication and pagination in every skin', asyn
     await page.getByRole('button', { name: 'به‌روزرسانی در سایت' }).click();
     await expect.poll(async () => (await (await request.get(site + '/articles/' + ids[21])).json()).body)
       .toBe('متن گزارش آزمایشی بازار پس از تکمیل');
+    const revised = await (await request.get(site + '/articles/' + ids[21])).json();
+    const original = await (await request.get(site + '/articles/' + ids[20])).json();
+    const publicBadges = page.getByText(/در حال تکمیل|خبر کوتاه|گزارش ویژه/);
+    await page.route(/\/api\/v1\/site\/(?:feed|articles)(?:[/?]|$)/, async route => {
+      const response = await route.fetch();
+      if (!response.ok()) return route.fulfill({ response });
+      const data = await response.json();
+      const withFormat = <T extends { id: string; format: string }>(story: T) => ({
+        ...story, format: story.id === revised.id ? 'developing' : story.id === original.id ? 'flash' : story.format,
+      });
+      const json = Array.isArray(data) ? data.map(withFormat)
+        : Array.isArray(data.items) ? { ...data, items: data.items.map(withFormat) } : withFormat(data);
+      await route.fulfill({ response, json });
+    });
     for (const skin of initial.skins) {
       expect((await request.put(site + '/skin', { data: { skin } })).ok()).toBeTruthy();
       await page.goto('/');
@@ -49,10 +63,26 @@ test('editorial controls, manual publication and pagination in every skin', asyn
       await expect(headlines).toHaveCount(20);
       await page.getByRole('button', { name: 'خبرهای بیشتر' }).click();
       await expect(headlines).toHaveCount(22);
-      await headlines.first().click();
+      await expect(publicBadges).toHaveCount(0);
+      const originalUrl = await headlines.filter({ hasText: original.headline }).getAttribute('href');
+      await headlines.filter({ hasText: revised.headline }).click();
       await expect(page.locator('article')).toContainText('متن گزارش آزمایشی بازار');
-      await expect(page.locator('.story-status time')).toBeVisible();
+      await expect(page.locator(`article time[datetime="${revised.publishedAt}"]`)).toBeVisible();
+      await expect(page.locator(`article time[datetime="${revised.revisedAt}"]`)).toContainText('آخرین به‌روزرسانی');
+      await expect(publicBadges).toHaveCount(0);
+      expect(originalUrl).toBeTruthy();
+      await page.goto(originalUrl!);
+      await expect(page.locator(`article time[datetime="${original.publishedAt}"]`)).toBeVisible();
+      await expect(page.locator('.article-revision-time')).toHaveCount(0);
+      await expect(publicBadges).toHaveCount(0);
     }
+    await page.route('**/api/v1/site', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), skin: 'skin01', categories: [] } });
+    });
+    await page.goto('/');
+    await expect(page.locator('main a').filter({ hasText: revised.headline })).toBeVisible();
+    await expect(publicBadges).toHaveCount(0);
   } finally {
     await request.put(site + '/skin', { data: { skin: initial.skin } });
     await request.post(news + '/desk/pause', { data: { paused: !!desk.control?.paused } });

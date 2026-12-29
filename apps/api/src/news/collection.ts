@@ -2,15 +2,23 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { Endpoint, Prisma } from '@prisma/client';
 import { EnvHttpProxyAgent, fetch } from 'undici';
-import { defaultKeywords, economyQuery, sources } from './catalog';
-import { canonicalUrl, CollectedReport, hostMatches, matchesTerms, normalize, parseRss, parseTelegram, parseTrends, similarity } from './content';
+import { broadPublisherFeeds, defaultKeywords, economyQuery, publisherSections, sources } from './catalog';
+import { canonicalUrl, CollectedReport, matchesTerms, normalize, parseRss, parseTelegram, parseTrends, similarity } from './content';
 import { Database, mode, reviewer } from './database';
+import { isEconomic } from './editorial-policy';
+import { queueCapture } from './source-capture';
+import { publicMedia, publisherSectionLinks, verifiedPublisherPage } from './public-media';
+import { directWire, googleVia, publisherHost, publisherLink, publisherVia } from './source-provenance';
 
-const wireKeywords = ['Iran', 'Tehran', 'Hormuz'];
-const interval = 5 * 60_000;
-const maxResponseBytes = 6_000_000;
+export const wireKeywords = ['Iran', 'Tehran', 'Hormuz'];
+export const collectionInterval = 5 * 60_000;
+export const maxResponseBytes = 6_000_000;
+export const feedTimeout = 15_000;
+export const feedHostConcurrency = 5;
+export const maxFeedItems = 100;
+export const publisherRecovery = { perPublisher: 2, perPass: 12, maxAgeHours: 24, matchWindowHours: 48 };
 const client = new EnvHttpProxyAgent();
-type CollectionEndpoint = Endpoint & { source: { site: string; kind: string } };
+type CollectionEndpoint = Endpoint & { source: { id: string; site: string; kind: string } };
 type Transaction = Prisma.TransactionClient;
 const unique = <T>(values: T[]) => [...new Set(values)];
 
@@ -18,6 +26,9 @@ const unique = <T>(values: T[]) => [...new Set(values)];
 export class Collection implements OnApplicationBootstrap {
   private readonly log = new Logger(Collection.name);
   private running = false;
+  private discovering = false;
+  private readonly recoveryAttempts = new Map<string, number>();
+  private readonly sections = new Map<string, Promise<Map<string, Set<string>>>>();
 
   constructor(private readonly db: Database) {}
 
@@ -27,7 +38,7 @@ export class Collection implements OnApplicationBootstrap {
     if (mode === 'live') void this.refresh();
   }
 
-  @Interval(interval)
+  @Interval(collectionInterval)
   async schedule() { await this.refresh(); }
 
   async refresh() {
@@ -40,20 +51,35 @@ export class Collection implements OnApplicationBootstrap {
         orderBy: { id: 'asc' },
       });
       // Keep requests to each host serial so sources sharing a host are polled politely.
-      const groups = Map.groupBy(endpoints, endpoint => new URL(endpoint.url).hostname);
-      const queues = [...groups.values()];
       const reviewerRecord = await this.db.user.findUniqueOrThrow({ where: { id: reviewer } });
       const settings = reviewerRecord.preferences as { keywords?: string[] };
       const keywords = settings.keywords ?? defaultKeywords;
-      await Promise.all(Array.from({ length: Math.min(5, queues.length) }, async () => {
-        while (queues.length) {
-          for (const endpoint of queues.shift() ?? []) await this.collect(endpoint, endpoint.source.kind === 'INTERNATIONAL' ? wireKeywords : keywords);
-        }
+      const direct = endpoints.filter(endpoint => endpoint.adapter !== 'google');
+      const queues = [...Map.groupBy(direct, endpoint => new URL(endpoint.url).hostname).values()];
+      await Promise.all(Array.from({ length: Math.min(feedHostConcurrency, queues.length) }, async () => {
+        while (queues.length) for (const endpoint of queues.shift() ?? []) await this.collect(endpoint, keywords);
       }));
+      void this.discover(endpoints.filter(endpoint => endpoint.adapter === 'google'), keywords);
     } catch (error) {
       this.log.error(error instanceof Error ? error.message : 'Collection failed');
     } finally {
       this.running = false;
+    }
+  }
+
+  private async discover(endpoints: CollectionEndpoint[], keywords: string[]) {
+    if (this.discovering) return;
+    this.discovering = true;
+    this.recoveryAttempts.clear();
+    this.sections.clear();
+    try {
+      for (const endpoint of endpoints) {
+        await this.collect(endpoint, endpoint.source.kind === 'INTERNATIONAL' ? wireKeywords : keywords);
+      }
+    } catch (error) {
+      this.log.warn(error instanceof Error ? error.message : 'Supplemental collection failed');
+    } finally {
+      this.discovering = false;
     }
   }
 
@@ -69,7 +95,7 @@ export class Collection implements OnApplicationBootstrap {
         const site = endpoint.source.kind === 'INTERNATIONAL' ? 'site:' + new URL(endpoint.source.site).hostname.replace(/^www\./, '') + ' ' : '';
         url.searchParams.set('q', site + '(' + terms + ')' + (site ? ' ' + economyQuery : ''));
       }
-      const response = await fetch(url, { dispatcher: client, signal: AbortSignal.timeout(15_000), headers });
+      const response = await fetch(url, { dispatcher: client, signal: AbortSignal.timeout(feedTimeout), headers });
       if (response.status !== 304) {
         if (!response.ok) {
           await response.body?.cancel();
@@ -103,17 +129,23 @@ export class Collection implements OnApplicationBootstrap {
           const items = endpoint.adapter === 'telegram'
             ? parseTelegram(body, new URL(endpoint.source.site).pathname.slice(1))
             : parseRss(body, endpoint.adapter === 'google');
-          for (const report of items.slice(0, 100)) {
+          for (const report of items.slice(0, maxFeedItems)) {
             // International feeds carry general world economy news; Iran relevance only affects ranking.
-            if (endpoint.source.kind === 'INTERNATIONAL' && endpoint.adapter === 'google' && !hostMatches(report.publisherUrl, endpoint.source.site)) continue;
+            if (broadPublisherFeeds.has(endpoint.id) && !isEconomic(report.title + ' ' + report.summary)) continue;
+            if (endpoint.source.kind === 'INTERNATIONAL' && endpoint.adapter === 'google' &&
+              !publisherHost(report.publisherUrl, endpoint.source)) continue;
             if (endpoint.source.kind === 'DISCOVERY') {
               if (!matchesTerms(report.title + ' ' + report.summary, keywords)) continue;
-              if (sources.some(source => source.kind === 'INTERNATIONAL' && hostMatches(report.publisherUrl, source.site))) continue;
             }
             // World headlines: keep only economic items that also relate to Iran and its surroundings.
             if (endpoint.source.kind === 'WORLD' && !(matchesTerms(report.title + ' ' + report.summary, wireKeywords.concat('Iranian', 'Hormouz'))
               && /econom|financ|inflation|bank|market|oil|gas\b|currency|trade|tariff|sanction|price/i.test(report.title + ' ' + report.summary))) continue;
-            await this.persist(endpoint, report, now);
+            if (endpoint.adapter === 'google') {
+              const publisher = sources.find(source => ['LOCAL', 'INTERNATIONAL'].includes(source.kind) &&
+                publisherHost(report.publisherUrl, source));
+              await this.persist(endpoint, report, now, publisher?.id);
+              if (publisher) await this.recover(endpoint, report, now, publisher);
+            } else if (publisherLink(report.url, endpoint.source)) await this.persist(endpoint, report, now);
           }
         }
       }
@@ -135,52 +167,98 @@ export class Collection implements OnApplicationBootstrap {
     }
   }
 
-  private async persist(endpoint: CollectionEndpoint, input: CollectedReport, observedAt: Date) {
+  private async recover(endpoint: CollectionEndpoint, lead: CollectedReport, now: Date, publisher: typeof sources[number]) {
+    const attempts = this.recoveryAttempts.get(publisher.id) ?? 0;
+    if (attempts >= publisherRecovery.perPublisher ||
+      [...this.recoveryAttempts.values()].reduce((total, count) => total + count, 0) >= publisherRecovery.perPass ||
+      !lead.publishedAt || now.getTime() - lead.publishedAt.getTime() > publisherRecovery.maxAgeHours * 3_600_000 ||
+      lead.publishedAt > now || !await this.db.source.count({ where: { id: publisher.id, enabled: true } })) return;
+    const known = await this.db.report.findMany({
+      where: { mode, sourceId: publisher.id, ...directWire,
+        sortAt: { gte: new Date(lead.publishedAt.getTime() - publisherRecovery.matchWindowHours * 3_600_000) } },
+      orderBy: { sortAt: 'desc' }, take: 180, select: { title: true },
+    });
+    if (known.some(item => normalize(item.title) === normalize(lead.title))) return;
+    this.recoveryAttempts.set(publisher.id, attempts + 1);
+    const accepts = (url: string) => publisherLink(url, publisher);
+    const read = (url: string) => verifiedPublisherPage(url, lead.title, accepts, AbortSignal.timeout(5500));
+    const linkedPage = await read(lead.url);
+    const links = linkedPage ? undefined : (await this.sectionLinks(publisher))?.get(normalize(lead.title));
+    const page = linkedPage ?? (links?.size === 1 ? await read([...links][0]) : null);
+    if (!page || !(page.summary || page.text) ||
+      !isEconomic(lead.title + ' ' + page.summary + ' ' + page.text.slice(0, 400)) ||
+      (Number.isFinite(page.publishedAt) && Math.abs(page.publishedAt - lead.publishedAt.getTime()) > publisherRecovery.matchWindowHours * 3_600_000)) return;
+    const publishedAt = Number.isFinite(page.publishedAt) ? new Date(page.publishedAt) : lead.publishedAt;
+    if (publishedAt > now || now.getTime() - publishedAt.getTime() > publisherRecovery.maxAgeHours * 3_600_000) return;
+    await this.persist({ ...endpoint, sourceId: publisher.id, collection: 'feed', section: 'economy' }, {
+      ...lead, via: publisherVia, url: page.url, publishedAt, summary: page.summary, text: page.text,
+      imageUrl: page.imageUrl, media: [], section: [], breaking: false, attributedUrls: [],
+    }, now);
+  }
+
+  private sectionLinks(publisher: typeof sources[number]) {
+    const section = publisherSections[publisher.id];
+    if (!section) return undefined;
+    const loaded = this.sections.get(publisher.id) ??
+      publicMedia(section, 'article', AbortSignal.timeout(5500), url => publisherHost(url.href, publisher))
+        .then(page => publisherSectionLinks(page.data.toString(), page.url, url => publisherLink(url, publisher)))
+        .catch(() => new Map<string, Set<string>>());
+    this.sections.set(publisher.id, loaded);
+    return loaded;
+  }
+
+  private async persist(endpoint: CollectionEndpoint, input: CollectedReport, observedAt: Date, publisherId?: string) {
     await this.db.$transaction(async tx => {
       // Collection queues can discover the same publisher at the same time.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'newsroom-collection'}))`;
       const incomingUrl = canonicalUrl(input.url);
       const headline = normalize(input.title);
-      let sourceId = endpoint.sourceId;
-      if (input.via === 'Google News' && ['WORLD', 'DISCOVERY'].includes(endpoint.source.kind) && input.publisherUrl) {
+      const google = input.via === googleVia;
+      let sourceId = publisherId ?? endpoint.sourceId;
+      if (google && !publisherId && ['WORLD', 'DISCOVERY'].includes(endpoint.source.kind) && input.publisherUrl) {
         const publisherHost = new URL(input.publisherUrl).hostname.replace(/^www\./, '');
-        const known = sources.find(source => ['LOCAL', 'INTERNATIONAL'].includes(source.kind) && hostMatches(input.publisherUrl, source.site));
-        sourceId = known?.id ?? 'publisher:' + publisherHost;
-        if (!known) await tx.source.upsert({
+        sourceId = 'publisher:' + publisherHost;
+        await tx.source.upsert({
           where: { id: sourceId },
           create: { id: sourceId, name: input.publisher || publisherHost, kind: endpoint.source.kind, site: input.publisherUrl, color: 'gray' },
           update: {},
         });
       }
-      const externalId = endpoint.adapter === 'telegram' ? input.externalId : incomingUrl;
-      const exact = await tx.report.findUnique({ where: { mode_sourceId_externalId: { mode, sourceId, externalId } } });
+      const externalId = google ? 'google:' + incomingUrl : endpoint.adapter === 'telegram' ? input.externalId : incomingUrl;
+      const exact = await tx.report.findUnique({ where: { mode_sourceId_externalId: { mode, sourceId, externalId } } }) ??
+        (google ? await tx.report.findFirst({ where: { mode, sourceId, externalId: incomingUrl, via: googleVia } }) : null);
       // Search feeds have opaque URLs. Reconcile an exact title only within its actual publisher.
-      const candidate = !exact && headline.length >= 16
+      const candidate = !google && !exact && headline.length >= 16
         ? (await tx.report.findMany({
           where: { mode, sourceId, sortAt: { gte: new Date((input.publishedAt ?? observedAt).getTime() - 48 * 3_600_000) } },
           orderBy: { sortAt: 'desc' }, take: 180,
-        })).find(item => normalize(item.title) === headline && (item.via === 'Google News' || input.via === 'Google News') &&
+        })).find(item => normalize(item.title) === headline &&
+          (item.via === googleVia ? !item.externalId.startsWith('google:') : item.via === publisherVia || input.via === publisherVia) &&
           Math.abs(item.sortAt.getTime() - (input.publishedAt ?? observedAt).getTime()) < 48 * 3_600_000)
         : undefined;
       const existing = exact ?? candidate;
-      const backgroundOnly = !existing?.collections.includes('feed') && !['feed', 'discovery'].includes(endpoint.collection);
-      const preferIncoming = !existing || existing.via === input.via || input.via !== 'Google News';
+      const preferIncoming = !existing || existing.via !== 'RSS' || input.via === 'RSS';
       const title = preferIncoming ? input.title : existing.title;
-      const summary = (preferIncoming && input.summary) || existing?.summary || '';
-      const text = (preferIncoming && input.text) || existing?.text || '';
+      const trustedExisting = !google && existing?.via === googleVia ? undefined : existing;
+      const savedCapture = existing && !google ? await tx.sourceCapture.findUnique({ where: { reportId: existing.id }, select: { status: true, fingerprint: true } }) : null;
+      const preserve = Boolean(savedCapture?.fingerprint && existing?.text && (savedCapture.status === 'complete' || existing.text.length >= input.text.length));
+      const summary = (preserve && existing?.summary) || (preferIncoming && input.summary) || trustedExisting?.summary || (!preferIncoming ? input.summary : '') || '';
+      const text = (preserve && existing?.text) || (preferIncoming && input.text) || trustedExisting?.text || (!preferIncoming ? input.text : '') || '';
       const publishedAt = preferIncoming && input.publishedAt || existing?.publishedAt || null;
       const data = {
         title, summary, text, publishedAt, sortAt: publishedAt ?? existing?.observedAt ?? observedAt,
         url: preferIncoming ? input.url : existing.url, searchable: normalize(title + ' ' + summary + ' ' + text),
         sections: unique([...(existing?.sections ?? []), ...input.section, ...(endpoint.section ? [endpoint.section] : []),
           ...(input.section.some(section => /^(اقتصاد|اقتصادی|economy|business)$/i.test(section)) ? ['economy'] : [])]),
-        collections: unique([...(existing?.collections ?? []), endpoint.collection]), media: unique([...(existing?.media ?? []), ...input.media]),
+        collections: unique([...(existing?.collections ?? []), google && endpoint.collection === 'feed' ? 'discovery' : endpoint.collection]),
+        media: unique([...(existing?.via === googleVia && !google ? [] : existing?.media ?? []), ...input.media]),
         language: /[\u0600-\u06ff]/.test(title) ? 'fa' : 'en', via: preferIncoming ? input.via : existing.via,
-        imageUrl: input.imageUrl || existing?.imageUrl || null, access: text ? 'TEXT' : summary ? 'EXCERPT' : 'HEADLINE',
+        imageUrl: (preserve && existing?.imageUrl) || input.imageUrl || (existing?.via !== googleVia ? existing?.imageUrl : null) || null,
+        access: text ? 'TEXT' : summary ? 'EXCERPT' : 'HEADLINE',
         sourceBreaking: preferIncoming ? input.breaking : existing.sourceBreaking,
-        forwardUrl: input.forwardUrl ?? existing?.forwardUrl, forwardLabel: input.forwardLabel ?? existing?.forwardLabel,
-        engagementViews: input.engagementViews ?? existing?.engagementViews,
-        attributedUrls: unique([...(existing?.attributedUrls ?? []), ...input.attributedUrls]),
+        forwardUrl: input.forwardUrl ?? trustedExisting?.forwardUrl, forwardLabel: input.forwardLabel ?? trustedExisting?.forwardLabel,
+        engagementViews: input.engagementViews ?? trustedExisting?.engagementViews,
+        attributedUrls: unique([...(trustedExisting?.attributedUrls ?? []), ...input.attributedUrls]),
       };
       if (existing) {
         const changed = existing.title !== title || existing.summary !== summary || existing.text !== text;
@@ -189,14 +267,21 @@ export class Collection implements OnApplicationBootstrap {
         });
         const updated = await tx.report.update({
           where: { id: existing.id },
-          data: { ...data, externalId: preferIncoming && input.via !== 'Google News' ? externalId : existing.externalId, ...(changed ? { translation: null } : {}) },
+          data: { ...data, externalId: preferIncoming && (!google || existing.externalId.startsWith('google:')) ? externalId : existing.externalId,
+            ...(changed ? { translation: null } : {}) },
         });
-        if (!backgroundOnly && !updated.eventId && !updated.editorGrouped) await this.group(tx, updated);
-        if (!existing.collections.includes('feed') && updated.collections.includes('feed') && observedAt.getTime() - existing.observedAt.getTime() < interval * 2) await this.alert(tx, updated);
+        if (!google && endpoint.adapter !== 'telegram') await queueCapture(tx, updated.id, observedAt);
+        if (!google && (!updated.eventId || existing.via === googleVia) && !updated.editorGrouped) await this.group(tx, updated);
+        if (!google && (!existing.collections.includes('feed') || existing.via === googleVia) &&
+          observedAt.getTime() - existing.observedAt.getTime() < collectionInterval * 2) await this.alert(tx, updated);
       } else {
-        const row = await tx.report.create({ data: { ...data, mode, sourceId, externalId, observedAt, firstVia: input.via } });
-        if (!backgroundOnly) await this.group(tx, row);
-        if (endpoint.collection === 'feed' || endpoint.collection === 'discovery') await this.alert(tx, row);
+        const row = await tx.report.create({ data: { ...data, mode, sourceId, externalId, observedAt,
+          firstVia: input.via === publisherVia ? googleVia : input.via } });
+        if (!google) {
+          if (endpoint.adapter !== 'telegram') await queueCapture(tx, row.id, observedAt);
+          await this.group(tx, row);
+          await this.alert(tx, row);
+        }
       }
     }, { timeout: 15_000 });
   }
@@ -214,7 +299,7 @@ export class Collection implements OnApplicationBootstrap {
     // International and local reports are grouped separately, matching the two publishing pipelines.
     const international = sources.filter(source => source.kind === 'INTERNATIONAL').map(source => source.id);
     const candidates = await tx.report.findMany({
-      where: { mode, id: { not: row.id }, sourceId: international.includes(row.sourceId) ? { in: international } : { notIn: international },
+      where: { mode, ...directWire, id: { not: row.id }, sourceId: international.includes(row.sourceId) ? { in: international } : { notIn: international },
         sortAt: { gte: new Date(row.sortAt.getTime() - window), lte: new Date(row.sortAt.getTime() + window) } },
       orderBy: { sortAt: 'desc' }, take: 240,
     });

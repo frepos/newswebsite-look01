@@ -1,0 +1,108 @@
+.card.presentation-card { overflow: visible; }
+.presentation-card h2, .presentation-card h3, .presentation-card h4 { color: var(--ink-deep); }
+.presentation-header, .presentation-section, .presentation-footer { padding: 22px clamp(16px, 3vw, 32px); }
+.presentation-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; }
+.presentation-context { color: var(--primary-dark); font-size: 12px; font-weight: 750; }
+.presentation-header h2 { font-size: clamp(19px, 2vw, 25px); font-weight: 800; margin-block: 4px; }
+.presentation-header p, .presentation-section-heading p, .presentation-setting small, .presentation-footer p {
+  color: var(--muted); line-height: 1.75;
+}
+.presentation-site-link {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; white-space: nowrap;
+  background: var(--primary-soft); border-radius: 7px; font-weight: 680;
+}
+.presentation-site-link:hover { text-decoration: underline; }
+.presentation-body { border: 0; margin: 0; padding: 0; min-width: 0; }
+.presentation-section { border-block-start: 1px solid var(--border); }
+.presentation-section-heading { display: flex; align-items: flex-start; gap: 10px; margin-block-end: 16px; }
+.presentation-section-heading > svg { color: var(--primary); margin-block-start: 3px; }
+.presentation-section-heading h3 { font-size: 16px; font-weight: 780; }
+.presentation-section-heading p { margin-block-start: 3px; }
+.presentation-layouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.presentation-layout {
+  display: grid; grid-template-rows: 1fr auto; min-width: 0; overflow: hidden;
+  border: 2px solid var(--border); border-radius: 10px; background: white; cursor: pointer;
+}
+.presentation-layout:hover { border-color: #8a9cee; }
+.presentation-layout:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.presentation-layout:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.presentation-layout img {
+  width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; background: var(--canvas);
+}
+.presentation-layout-caption {
+  display: flex; align-items: center; flex-wrap: wrap; min-height: 50px; gap: 8px; padding: 9px 12px;
+}
+.presentation-layout-caption input { accent-color: var(--primary); inline-size: 16px; block-size: 16px; }
+.presentation-live {
+  margin-inline-start: auto; padding: 2px 8px; background: #e7f4ee; color: #225a43; border-radius: 12px; font-size: 11px;
+}
+.presentation-font { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(0, 1.8fr); gap: 20px; }
+.presentation-font .select { width: min(100%, 320px); }
+.presentation-font-preview {
+  background: var(--canvas); border: 1px solid var(--border); border-radius: 9px;
+  padding: 16px 19px; min-width: 0;
+}
+.presentation-preview-label { display: block; font-size: 11px; color: var(--muted); margin-block-end: 8px; }
+.presentation-type-sample { display: grid; gap: 5px; }
+[data-site-font="font-default"] .presentation-type-sample > :first-child { font-weight: 750; font-size: 22px; }
+.presentation-type-sample [data-site-type="lead"] { color: var(--ink-deep); }
+.presentation-font-note { margin-block-start: 10px; color: var(--muted); font-size: 12px; }
+.presentation-production { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.presentation-group {
+  border: 1px solid var(--border); border-radius: 9px; min-width: 0; padding: 0 15px; background: var(--canvas);
+}
+.presentation-group h4 {
+  display: flex; align-items: center; gap: 7px; padding-block: 12px; font-size: 14px; font-weight: 760;
+}
+.presentation-group h4 svg { color: var(--primary); }
+.presentation-setting {
+  display: flex; align-items: center; justify-content: space-between; column-gap: 12px; row-gap: 8px;
+  flex-wrap: wrap; border-block-start: 1px solid var(--border); padding-block: 11px;
+}
+.presentation-setting-copy { display: grid; gap: 2px; flex: 1 1 140px; min-width: 0; }
+.presentation-setting small { font-size: 12px; }
+.presentation-setting .select { flex: 0 1 auto; max-width: 100%; }
+.presentation-models .select { direction: ltr; }
+.presentation-switch {
+  appearance: none; position: relative; flex: none; width: 39px; height: 23px; margin: 2px;
+  background: #78869f; border-radius: 20px; cursor: pointer;
+}
+.presentation-switch::before {
+  content: ''; position: absolute; inset-block-start: 3px; inset-inline-start: 3px;
+  width: 17px; height: 17px; border-radius: 50%; background: white; box-shadow: 0 1px 3px #14213b28;
+}
+.presentation-switch:checked { background: var(--primary); }
+.presentation-switch:checked::before { inset-inline-start: 19px; }
+.presentation-switch:disabled { opacity: .55; cursor: default; }
+.presentation-note {
+  display: flex; gap: 7px; align-items: center; color: #674111; background: #fff3dc;
+  border-radius: 6px; padding: 7px 9px; margin-block: 0 12px; font-size: 12px;
+}
+.presentation-models { grid-column: 1 / -1; }
+.presentation-models > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.presentation-footer {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+  border-block-start: 1px solid var(--border); background: var(--canvas); border-radius: 0 0 10px 10px;
+}
+.presentation-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.presentation-confirmation { display: grid; gap: 12px; }
+.presentation-confirmation table { border-collapse: collapse; width: 100%; text-align: start; font-size: 13px; }
+.presentation-confirmation th, .presentation-confirmation td {
+  border-block-end: 1px solid var(--border); text-align: start; padding: 9px 8px; overflow-wrap: anywhere;
+}
+.presentation-confirmation thead { background: var(--canvas); }
+.presentation-confirmation td:last-child { color: var(--primary-dark); font-weight: 700; }
+
+@media (max-width: 760px) {
+  .presentation-font, .presentation-production, .presentation-models > div { grid-template-columns: minmax(0, 1fr); }
+  .presentation-models > div { gap: 0; }
+}
+@media (max-width: 500px) {
+  .presentation-header { flex-wrap: wrap; }
+  .presentation-layouts { grid-template-columns: minmax(0, 1fr); }
+  .presentation-layout img { aspect-ratio: 2.5; }
+  .presentation-confirmation th, .presentation-confirmation td { padding-inline: 4px; }
+}
+@media (forced-colors: active) {
+  .presentation-switch { appearance: auto; }
+}

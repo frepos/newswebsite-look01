@@ -1,11 +1,13 @@
+export * from './news-admin';
 export type NewsMode = 'live' | 'demo';
 export type SourceKind = 'LOCAL' | 'SOCIAL' | 'INTERNATIONAL' | 'DISCOVERY' | 'WORLD' | 'TRENDS' | 'MANUAL';
-export type NewsTab = 'feed' | 'events' | 'breaking' | 'unread' | 'bookmarks' | 'intel' | 'world' | 'discovery' | 'watches' | 'saved' | 'sources' | 'groups' | 'generate' | 'drafts' | 'desk' | 'ai-usage';
+export type NewsTab = 'feed' | 'events' | 'breaking' | 'unread' | 'bookmarks' | 'intel' | 'world' | 'discovery' | 'watches' | 'saved' | 'sources' | 'groups' | 'generate' | 'drafts' | 'desk' | 'ai-usage' | 'admin-reference';
 
 export interface EndpointStatus {
   id: string;
   label: string;
   url: string;
+  adapter?: string;
   enabled: boolean;
   health: string;
   lastAttempt: string | null;
@@ -66,7 +68,16 @@ export interface NewsEvent {
   reports: Report[];
   evidence: Evidence[];
 }
-export interface ReportDetail extends Report { revisions: Revision[]; event: NewsEvent | null }
+export interface ReportDetail extends Report {
+  revisions: Revision[];
+  event: NewsEvent | null;
+  capture?: {
+    status: string; capturedAt: string | null; dueAt: string | null; photoHash: string | null;
+    archiveSelected: boolean; editorSelected: boolean; publishedSource: boolean;
+    metadata: { title?: string; author?: string; subtitle?: string; caption?: string; credit?: string; alt?: string; modifiedAt?: string } | null;
+    history: { id: string; capturedAt: string }[];
+  } | null;
+}
 
 export interface Trend {
   id: string; term: string; region: string; volume: string; url: string; publishedAt: string;
@@ -132,3 +143,5 @@ export interface ArchiveEntry extends DraftText {
 export interface ArchivePage { items: ArchiveEntry[]; next: string | null }
 
 export type * from './ai-usage';
+
+export * from './presentation';

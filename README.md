@@ -26,6 +26,8 @@ Persian RTL workspace for public-source monitoring, editorial investigation, and
 
 Stop the app with `Ctrl+C`.
 
+Publisher capture uses Chromium for IRNA and ISNA and can fall back to it for Tasnim. For local installs with Google Chrome, the API can use that browser. To install Playwright's Chromium, run `npx playwright install chromium` from the project folder. The Docker API image installs Chromium and its system dependencies during the build.
+
 ### After pulling or changing code (without Docker)
 
 ```powershell
@@ -130,7 +132,7 @@ npm run dev
 
 Keep an existing private `apps/api/.env` when repeating setup. Open [the website](http://localhost/), [the admin panel](http://localhost/adminpanel) and [Swagger](http://127.0.0.1:3417/api/docs). Both development services bind to localhost. To use a different API port, set `PORT` in the backend env and `NEWSROOM_API_ORIGIN` in the shell that launches Vite.
 
-The initial collection starts with the API. The News feed exposes a manual update and displays a banner when new reports can be loaded. Open **مدیریت منابع** for individual feed status. Direct RSS, public Telegram previews, Google News and Google Trends have different coverage and may change independently. Google News records carry their publisher attribution and link. Telegram previews offer a recent public window. The collector stores available text and metadata and links back to the publisher.
+The initial collection starts with the API. The News feed exposes a manual update and displays a banner when new reports can be loaded. Open **مدیریت منابع** for individual publisher feed status and coverage gaps. The wire collects from publisher feeds, public Telegram channels, and verified publisher articles. Google News leads appear in Discovery. When a lead matches a configured publisher's article, the collector verifies the headline on the publisher's site before using its reporting. A recent Discovery match can break a tie between eligible stories with the same editorial score.
 
 ## Working in News
 
@@ -168,7 +170,7 @@ Use **پیش‌نمایش خبر** to read the current article including unsaved
 
 Open /adminpanel/news?view=desk to review decisions, sources and revisions or pause automation. The existing maker supports original reporting and manual publishing. Taking over an automated story protects human edits. Withdrawal and deletion suppress automatic republication.
 
-Every five minutes the live desk evaluates Iran and World separately. Normal delays are 10 and 5 minutes respectively. Important trusted headlines can appear as attributed flashes. Fuller coverage needs supporting material. Check sources when reviewing generated copy. Automated checks cannot verify every claim.
+Every five minutes the live desk evaluates Iran and World separately. Normal delays are 10 and 5 minutes respectively. A verified high-priority headline with a substantive lead can appear as an attributed brief. Headlines alone go to review. The desk checks available publisher pages for fuller reporting and can expand a brief at its existing article URL. Editors can add a cleared lead image. Check sources when reviewing generated copy. Automated checks cannot verify every claim.
 
 | Section | Stories/day | Stories/hour | AI calls/day |
 | --- | --- | --- | --- |
@@ -204,3 +206,11 @@ npm run test:e2e
 ```
 
 The browser tests use installed Chrome, isolated local ports, and a test OpenAI-compatible endpoint. They exercise persisted reader actions, lineage, the world view, watch alerts, and draft generation without an external AI key.
+
+## News presentation bundle
+
+Open Settings to choose the public layout and typography, and to configure News production. Automatic publishing, opening attribution, article format, source images, and the default for editor-started image generation can each be set independently. Selecting **ثبت تغییرات** opens a review of the changed values before saving. The installation defaults are Skin 01, the original typography, automatic attributed production, evidence-based format selection, and source images.
+
+Run `npm run db:migrate` before starting the updated API. The independent settings migration preserves the existing layout, font, and equivalent production behavior. Writing and headline translation both default to `gpt-6.2-sol`. To make other supported models available for either task, set `NEWS_TEXT_MODELS` to a comma-separated list of provider model IDs. Set `NEWS_PRESENTATION_GENERATED_IMAGES=true` after verifying image provider access. The generated-image setting preselects the option in new editor drafts. Automatic publishing can inherit a source photo when enabled.
+
+The Hamshahri preset bundles the open-source Vazir v30.1.0 webfonts. For the ISNA preset, add the licensed `IRANSansX-Regular.woff2`, `IRANSansX-Medium.woff2`, and `IRANSansX-Bold.woff2` in `apps/web/public/fonts/iransansx/`. For Tasnim, add the corresponding `IRANSansXFaNum-*` WOFF2 files in `apps/web/public/fonts/iransansx-fanum/`. The measured typography still applies with Vazirmatn while a font is unavailable. Settings shows when it is using that fallback.

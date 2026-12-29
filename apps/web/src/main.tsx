@@ -16,11 +16,14 @@ export interface WorkspaceSearch extends FeedFilters {
   report?: string;
   event?: string;
   draft?: string;
+  reference?: string;
+  publisher?: string;
+  policy?: string;
 }
 
 const root = createRootRoute();
 const index = createRoute({ getParentRoute: () => root, path: '/adminpanel', component: () => <Navigate to="/adminpanel/$module" params={{ module: 'news' }} replace /> });
-const keys = ['view', 'report', 'event', 'draft', 'source', 'kind', 'section', 'q', 'region', 'language', 'period', 'group', 'flag'] as const;
+const keys = ['view', 'report', 'event', 'draft', 'source', 'kind', 'section', 'q', 'region', 'language', 'period', 'group', 'flag', 'reference', 'publisher', 'policy'] as const;
 export const workspaceRoute = createRoute({
   getParentRoute: () => root, path: '/adminpanel/$module',
   validateSearch: (input: Record<string, unknown>): WorkspaceSearch =>

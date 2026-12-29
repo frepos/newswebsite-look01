@@ -2,19 +2,20 @@ import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, 
 import { ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsIn } from 'class-validator';
 import { EditorialStore, record } from './editorial-store';
-import type { DraftText } from '../../../../packages/shared/src';
+import { defaultPresentation, siteLayouts, type DraftText } from '../../../../packages/shared/src';
 import { Database, mode, reviewer } from './database';
+import { googleVia } from './source-provenance';
+import { inheritedImage } from './presentation-image';
+import { presentationId, readPresentation } from './presentation-settings';
 
 const categories = [{ id: 'iran', title: 'اقتصاد ایران' }, { id: 'world', title: 'اقتصاد جهان' }];
 const categoryIds = categories.map(item => item.id);
-// The first entry is the default. Earlier stored values that are no longer listed fall back to it.
-const skins = ['skin01', 'skin00', 'skin02'];
 const fields = { format: true, revisedAt: true, updatedAt: true, id: true, category: true, headline: true, lead: true, alt: true, caption: true, publishedAt: true, imageUrl: true, sources: true } as const;
 // Editorial citation markers such as [1] are not shown to readers.
 const clean = (text: string) => text.replace(/[ \t]*\[[\d۰-۹٠-٩ ,،–-]+\]/g, '').trim();
 
 class PublishBody { @ApiProperty({ enum: categoryIds }) @IsIn(categoryIds) category!: string; }
-class SkinBody { @ApiProperty({ enum: skins }) @IsIn(skins) skin!: string; }
+class SkinBody { @ApiProperty({ enum: siteLayouts }) @IsIn(siteLayouts) skin!: typeof siteLayouts[number]; }
 
 @ApiTags('Site')
 @Controller('site')
@@ -22,12 +23,14 @@ export class SiteController {
   constructor(private readonly db: Database, private readonly desk: EditorialStore) {}
 
   @Get() async site() {
-    const setting = await this.db.siteSetting.findUnique({ where: { id: 'site' } });
-    return { skin: setting && skins.includes(setting.skin) ? setting.skin : skins[0], skins, categories };
+    const { skin, font } = await readPresentation(this.db);
+    return { skin, font, skins: siteLayouts, categories };
   }
 
   @Put('skin') async skin(@Body() { skin }: SkinBody) {
-    await this.db.siteSetting.upsert({ where: { id: 'site' }, create: { id: 'site', skin }, update: { skin } });
+    await this.desk.locked(tx => tx.siteSetting.upsert({
+      where: { id: presentationId }, create: { id: presentationId, ...defaultPresentation, skin }, update: { skin },
+    }));
     return { skin };
   }
 
@@ -49,15 +52,15 @@ export class SiteController {
     const pictured = new Set((await this.db.article.findMany({
       where: { id: { in: rows.map(row => row.id) }, image: { not: null } }, select: { id: true },
     })).map(row => row.id));
-    return rows.map(row => ({ ...row, hasImage: !!row.imageUrl || pictured.has(row.id) }));
+    return rows.map(row => ({ ...row, hasImage: !!row.imageUrl || pictured.has(row.id), hasStoredImage: pictured.has(row.id) }));
   }
 
   @Get('articles/:id') async article(@Param('id') id: string) {
     // The address carries only the last 8 characters of the id; a full id also matches.
     const row = id.length >= 8 ? await this.db.article.findFirst({ where: { id: { endsWith: id }, mode, visible: true }, select: { ...fields, body: true, updatedAt: true } }) : null;
     if (!row) throw new NotFoundException('خبر پیدا نشد');
-    const hasImage = !!row.imageUrl || await this.db.article.count({ where: { id: row.id, image: { not: null } } }) > 0;
-    return { ...row, hasImage };
+    const hasStoredImage = await this.db.article.count({ where: { id: row.id, image: { not: null } } }) > 0;
+    return { ...row, hasImage: !!row.imageUrl || hasStoredImage, hasStoredImage };
   }
 
   @Get('articles/:id/image') async image(@Param('id') id: string) {
@@ -83,11 +86,29 @@ export class SiteController {
       if (!data.headline || !data.body) throw new BadRequestException('تیتر و متن خبر را وارد کنید.');
       const previous = await tx.article.findFirst({ where: { id, mode } });
       const job = await tx.editorialJob.findUnique({ where: { articleId: id } });
-      const reports = await tx.report.findMany({ where: { id: { in: draft.sourceIds }, mode }, include: { source: true } });
+      const reports = (await tx.report.findMany({ where: { id: { in: draft.sourceIds }, mode, via: { not: googleVia } },
+        include: { source: true } })).filter(report => new URL(report.url).hostname !== 'news.google.com');
       const sources = reports.map(r => ({ name: r.source.name, url: r.url }));
+      const reportsById = new Map(reports.map(report => [report.id, report]));
+      const citedIds = content.citations?.length ? content.citations.map(index => draft.sourceIds[index - 1]) : draft.sourceIds;
+      const cited = citedIds.flatMap(reportId => {
+        const report = reportsById.get(reportId);
+        return report ? [report] : [];
+      });
       const revised = previous && (data.headline !== previous.headline || data.body !== previous.body || data.lead !== previous.lead);
-      const changes = { ...data, visible: true, owned: true, reportIds: draft.sourceIds, sources,
-        imageUrl: data.image ? null : previous?.imageUrl ?? null };
+      const { sourceImage } = await readPresentation(tx);
+      const archive = sourceImage && !data.image ? await tx.sourceCapture.findFirst({
+        where: { reportId: { in: cited.map(report => report.id) }, photoHash: { not: null } },
+        select: { photo: { select: { data: true } }, metadata: true }, orderBy: { reportId: 'asc' },
+      }) : null;
+      const metadata = archive?.metadata as { caption?: string; alt?: string } | null;
+      if (archive?.photo) {
+        data.image = archive.photo.data;
+        data.alt = metadata?.alt ?? '';
+        data.caption = metadata?.caption ?? '';
+      }
+      const changes = { ...data, visible: true, owned: true, reportIds: reports.map(report => report.id), sources,
+        imageUrl: (sourceImage ? inheritedImage(cited) : null) ?? previous?.imageUrl ?? null };
       const saved = await tx.article.upsert({ where: { id }, create: { id, mode, ...changes },
         update: { ...changes, revisedAt: revised ? new Date() : undefined } });
       const entry = { category, headline: data.headline, state: 'owned', reason: 'انتشار دستی', lease: null,

@@ -1,5 +1,5 @@
 export type AiUsageWindow = '24h' | '7d' | '30d';
-export type AiTask = 'translation' | 'draft' | 'desk' | 'image-brief' | 'image-render';
+export type AiTask = 'translation' | 'draft' | 'desk' | 'desk-review' | 'desk-correction' | 'image-brief' | 'image-render';
 export type AiWorkKind = 'translation' | 'draft' | 'image' | 'publication' | 'update';
 export type AiOutcome = 'pending' | 'interrupted' | 'ok' | 'http' | 'timeout' | 'transport' | 'response';
 export type AiPricing = 'unknown' | 'partial' | 'estimated';

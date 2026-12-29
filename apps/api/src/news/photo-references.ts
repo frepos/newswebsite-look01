@@ -9,7 +9,7 @@ import { mode } from './database';
 import { NewsService } from './news.service';
 import { article, publicMedia } from './public-media';
 
-type Candidate = Pick<PhotoReference, 'publisher' | 'url' | 'imageUrl'> & { title: string };
+type Candidate = Pick<PhotoReference, 'publisher' | 'url' | 'imageUrl'> & { title: string; reportId?: string };
 type Cached = { info: PhotoReference; data: Buffer; expires: number; key: string };
 
 export async function preparePhoto(bytes: Buffer) {
@@ -25,7 +25,7 @@ export async function preparePhoto(bytes: Buffer) {
 }
 
 function candidate(r: Report): Candidate {
-  return { publisher: r.source.name, url: r.url, imageUrl: r.imageUrl, title: r.title };
+  return { reportId: r.id, publisher: r.source.name, url: r.url, imageUrl: r.imageUrl, title: r.title };
 }
 
 // Only collected public headlines can supply query terms. Never use drafts, pasted text or manual entries.
@@ -122,6 +122,12 @@ export class PhotoReferences {
           return (await this.storePhoto(bytes, origin, { ...source, imageUrl }, key)).info;
         } catch { return; }
       };
+      const archived = source.reportId ? await this.news.db.sourceCapture.findUnique({ where: { reportId: source.reportId },
+        select: { photo: { select: { hash: true, data: true } } } }) : null;
+      if (archived?.photo && !seen.has(archived.photo.hash)) {
+        seen.add(archived.photo.hash);
+        return (await this.storePhoto(Buffer.from(archived.photo.data), origin, source, key)).info;
+      }
       const direct = source.imageUrl && await tryImage(source.imageUrl);
       if (direct) return direct;
       if (mode === 'live' && source.url && !signal.aborted) {

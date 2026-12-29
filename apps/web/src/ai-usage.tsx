@@ -8,6 +8,7 @@ import { newsSection, shortId } from './site-api';
 import './ai-usage.css';
 
 const tasks: Record<AiTask, string> = {
+  'desk-review': 'بازبینی تحریریه', 'desk-correction': 'بازنویسی تحریریه',
   translation: 'ترجمهٔ تیتر', draft: 'نگارش به درخواست دبیر', desk: 'نگارش خودکار',
   'image-brief': 'آماده‌سازی توضیح تصویر', 'image-render': 'ساخت تصویر',
 };

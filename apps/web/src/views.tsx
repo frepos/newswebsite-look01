@@ -1,4 +1,4 @@
-import { SkinCard } from './publish';
+import { PresentationCard } from './presentation-card';
 import { Activity, ArrowLeft, ArrowUpLeft, Bell, Bookmark, Database, Globe2, Image, Newspaper, Plus, Radio, RefreshCw, Settings, Sparkles, TrendingUp, Trash2, Zap } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import type { Intel, IntelRow, NewsSource, NewsTab, Preferences, Report, ReportDetail, ReportPage, SavedSearch, SourceGroup, Watch } from '@newsroom/shared';
@@ -90,7 +90,7 @@ export function WorldWorkspace({ view, search, onNews }: { view: 'world' | 'disc
 
   return <Page title={view === 'world' ? 'نمای جهان' : 'ایران در جهان'}
     description={view === 'world' ? 'سرخط‌های اقتصادی مرتبط با ایران، به تفکیک منطقه.' : 'گزارش‌های مرتبط با ایران از دیگر رسانه‌ها در Google News.'}
-    action={view === 'discovery' && <Button onClick={() => onNews({ kind: 'INTERNATIONAL' })}><Globe2 size={17} />چهار رسانه منتخب</Button>}>
+    action={view === 'discovery' && <Button onClick={() => onNews({ kind: 'INTERNATIONAL' })}><Globe2 size={17} />رسانه‌های منتخب</Button>}>
     <div className="wide-single">
       <Card title={view === 'world' ? 'سرخط جهان' : 'کشف پوشش بین‌المللی'} icon={<Globe2 size={18} />}
         action={view === 'world' && <Select aria-label="ویرایش منطقه‌ای Google News" value={region} onChange={event => { setPages([]); setCursor(null); setNextCursor(null); setRegion(event.target.value); }}>
@@ -133,6 +133,7 @@ function SourceSettings({ settings, sources, onNews, changePreferences }: { sett
   return <Page title={settings ? 'تنظیمات' : 'مدیریت منابع'} description={settings ? 'نمای کار، منابع و وضعیت اتصال هوش مصنوعی.' : 'خوراک‌ها، بخش‌های فعال و آخرین وضعیت دریافت.'}
     action={<Button onClick={() => refresh.mutate(undefined, { onSuccess: () => notify('وضعیت اتصال منابع در حال به‌روزرسانی است') })}
       disabled={refresh.isPending || status.data?.running || status.data?.mode === 'demo'}><RefreshCw size={16} className={status.data?.running ? 'spin' : ''} />بررسی منابع</Button>}>
+    {settings && <PresentationCard />}
     {settings && <div className="card-grid">
       <Card title="ظاهر و چیدمان" icon={<Settings size={18} />}><div className="settings-content">
         <label>تراکم جریان خبر<Select value={display.density} onChange={event => changePreferences?.({ density: event.target.value as Preferences['density'] })}>
@@ -145,7 +146,6 @@ function SourceSettings({ settings, sources, onNews, changePreferences }: { sett
         <p>ارائه‌دهنده سازگار با OpenAI از طریق متغیرهای محیطی سرور تنظیم می‌شود.</p>
         <code dir="ltr">AI_BASE_URL · AI_API_KEY · AI_MODEL</code>
       </div></Card>
-      <SkinCard />
     </div>}
     {settings && <Card title="تصویر اصلی خبر" icon={<Image size={18} />}>
       <div className="settings-content image-settings">
@@ -166,7 +166,7 @@ function SourceSettings({ settings, sources, onNews, changePreferences }: { sett
         patch.mutate({ keywords: input.split(/[,،\n]/).map(word => word.trim()).filter(Boolean) }, { onSuccess: () => notify('کلیدواژه‌ها ذخیره شدند') });
       }}>
         <label>کلیدواژه‌های گزارش‌های مرتبط<textarea rows={2} value={input} onChange={event => setInput(event.target.value)} required /></label>
-        <p className="muted">این واژه‌ها برای جستجوی تکمیلی و روندها هستند. چهار رسانهٔ منتخب فقط با Iran، Tehran و Hormuz پایش می‌شوند.</p>
+        <p className="muted">این واژه‌ها برای جستجوی تکمیلی و روندها هستند. جریان خبر از خوراک‌ها و صفحات تأییدشدهٔ رسانه‌ها تکمیل می‌شود.</p>
         {patch.isError && <p className="error-text">{patch.error.message}</p>}
         <Button type="submit" variant="primary" disabled={patch.isPending || !input.trim()}>ذخیره کلیدواژه‌ها</Button>
       </form>
@@ -174,11 +174,16 @@ function SourceSettings({ settings, sources, onNews, changePreferences }: { sett
     <Card title="منابع و خوراک‌ها" icon={<Database size={18} />} action={<Button variant="ghost" onClick={() => onNews({})}>جریان خبر<ArrowLeft size={15} /></Button>}>
       {(toggle.isError || refresh.isError) && <p className="error-text settings-content">{toggle.error?.message ?? refresh.error?.message}</p>}
       {!sources.length && <Waiting compact />}
-      <div className="source-directory">{sources.filter(source => source.id !== 'manual').map(source => <details key={source.id}>
+      <div className="source-directory">{sources.filter(source => source.id !== 'manual').map(source => {
+        const publisher = ['LOCAL', 'SOCIAL', 'INTERNATIONAL'].includes(source.kind);
+        const active = source.endpoints?.filter(endpoint => endpoint.enabled && (!publisher || endpoint.adapter !== 'google')) ?? [];
+        const failed = active.some(endpoint => endpoint.health === 'ERROR');
+        const ready = active.some(endpoint => endpoint.health === 'OK');
+        return <details key={source.id}>
         <summary><SourceMark source={source} /><span><b dir="auto">{source.name}</b><small>{labelKind[source.kind]}</small></span>
-          <span className={'badge ' + (!source.enabled ? 'neutral' : source.endpoints?.some(item => item.health === 'ERROR' && item.enabled) ? 'warn' : source.endpoints?.some(item => item.health === 'OK' && item.enabled) ? 'ok' : 'neutral')}>
-            {!source.enabled ? 'غیرفعال' : source.endpoints?.some(item => item.health === 'ERROR' && item.enabled) ? 'اختلال در خوراک' :
-              source.endpoints?.some(item => item.health === 'OK' && item.enabled) ? 'دریافت موفق' : status.data?.mode === 'demo' ? 'نمایشی' : 'در انتظار دریافت'}
+          <span className={'badge ' + (!source.enabled ? 'neutral' : failed || (publisher && !active.length) ? 'warn' : ready ? 'ok' : 'neutral')}>
+            {!source.enabled ? 'غیرفعال' : failed ? 'اختلال در خوراک' : ready ? 'دریافت موفق' :
+              status.data?.mode === 'demo' ? 'نمایشی' : publisher && !active.length ? 'بدون خوراک مستقیم فعال' : 'در انتظار دریافت'}
           </span></summary>
         <div className="source-endpoints">
           <label className="check"><input type="checkbox" checked={source.enabled} disabled={toggle.isPending}
@@ -191,7 +196,8 @@ function SourceSettings({ settings, sources, onNews, changePreferences }: { sett
             {endpoint.error && endpoint.enabled && <small className="error-text" dir="auto">{endpoint.error} · {datetime(endpoint.lastAttempt)}</small>}
           </div>)}
         </div>
-      </details>)}</div>
+      </details>;
+      })}</div>
     </Card>
   </Page>;
 }

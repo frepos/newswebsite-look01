@@ -2,9 +2,11 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import type { Evidence, FeedFilters, IntelRow, NewsEvent, Report, Revision, SourceKind, Status } from '../../../../packages/shared/src';
 import { defaultKeywords, endpoints, sources } from './catalog';
+import { SourceCaptureService } from './source-capture';
 import { Collection } from './collection';
 import { canonicalUrl, matchesTerms, normalize, publicUrl, similarity } from './content';
 import { Database, defaultPreferences, mode, reviewer } from './database';
+import { directWire, googleVia } from './source-provenance';
 
 const includeReport = { source: true, states: { where: { userId: reviewer } } } as const;
 type ReportRow = Prisma.ReportGetPayload<{ include: typeof includeReport }>;
@@ -12,7 +14,7 @@ const groupInclude = { reports: { include: includeReport, orderBy: [{ sortAt: 'a
 const wire = {
   collections: { has: 'feed' }, wireEligible: true,
   // Economy and finance only. Demo data carries no sections, so demo mode is left unfiltered.
-  ...(mode === 'live' ? { sections: { has: 'economy' } } : {}),
+  ...(mode === 'live' ? { ...directWire, sections: { has: 'economy' } } : {}),
   sourceId: { in: sources.filter(s => ['LOCAL', 'INTERNATIONAL', 'SOCIAL'].includes(s.kind)).map(s => s.id) },
 };
 const hour = 3_600_000;
@@ -36,7 +38,7 @@ const bookmarkWhere: Prisma.ReportWhereInput = { states: { some: { userId: revie
 
 @Injectable()
 export class NewsService {
-  constructor(readonly db: Database, private readonly collection: Collection) {}
+  constructor(readonly db: Database, private readonly collection: Collection, private readonly captures?: SourceCaptureService) {}
 
   async status(aiConfigured: boolean): Promise<Status> {
     const feed = { mode, ...wire };
@@ -45,8 +47,10 @@ export class NewsService {
       this.db.report.count({ where: { ...feed, ...readWhere } }),
       this.db.report.count({ where: { ...feed, ...breakingWhere } }),
       this.db.report.count({ where: { mode, ...bookmarkWhere } }),
-      this.db.alert.count({ where: { watch: { mode, userId: reviewer }, acknowledged: false } }),
-      this.db.endpoint.aggregate({ _max: { lastSuccess: true }, where: { enabled: true, source: { enabled: true } } }),
+      this.db.alert.count({ where: { watch: { mode, userId: reviewer }, acknowledged: false,
+        report: { via: { not: googleVia } } } }),
+      this.db.endpoint.aggregate({ _max: { lastSuccess: true }, where: { enabled: true, adapter: { not: 'google' },
+        source: { enabled: true } } }),
     ]);
     return {
       mode, aiConfigured, running: this.collection.active, intervalMinutes: 5,
@@ -86,7 +90,7 @@ export class NewsService {
       this.db.report.groupBy({ by: ['sourceId'], where: { ...where, ...readWhere }, _count: true }),
       this.db.$queryRaw<{ sourceId: string; section: string }[]>`
         SELECT DISTINCT "sourceId", unnest(sections) AS section FROM "Report"
-        WHERE mode = ${mode} AND "wireEligible" AND 'feed' = ANY(collections) ORDER BY 1, 2`,
+        WHERE mode = ${mode} AND "wireEligible" AND 'feed' = ANY(collections) AND via <> ${googleVia} ORDER BY 1, 2`,
     ]);
     const order = sources.map(source => source.id);
     return rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).map(source => ({
@@ -159,15 +163,16 @@ export class NewsService {
 
   async report(id: string) {
     const row = await this.requireReport(id);
-    const [event, history] = await Promise.all([
+    const [event, history, capture] = await Promise.all([
       row.eventId ? this.event(row.eventId).catch(error => {
         if (error instanceof NotFoundException) return null;
         throw error;
       }) : null,
       this.db.revision.findMany({ where: { reportId: id }, orderBy: { observedAt: 'desc' }, take: 50 }),
+      this.captures?.details(id),
     ]);
     const revisions: Revision[] = history.map(revision => ({ ...revision, observedAt: revision.observedAt.toISOString() }));
-    return { ...reportView(row), event, revisions };
+    return { ...reportView(row), event, revisions, capture };
   }
 
   async state(id: string, data: { read?: boolean; bookmarked?: boolean; breaking?: boolean }) {
@@ -237,7 +242,7 @@ export class NewsService {
   }
 
   async event(id: string, filters?: FeedFilters) {
-    const where = filters ? await this.feedWhere(filters) : { wireEligible: true };
+    const where = filters ? await this.feedWhere(filters) : { wireEligible: true, via: { not: googleVia } };
     const row = await this.db.event.findFirst({ where: { id, mode, reports: { some: where } },
       include: { reports: { ...groupInclude.reports, where } } });
     if (!row) throw new NotFoundException('رویداد پیدا نشد');
@@ -304,7 +309,7 @@ export class NewsService {
     const window = hours * hour;
     const start = now - window;
     const rows = await this.db.report.findMany({
-      where: { mode, wireEligible: true, eventId: { not: null }, collections: { hasSome: ['feed', 'discovery'] }, sortAt: { gte: new Date(start - window), lte: new Date(now) } },
+      where: { mode, ...wire, eventId: { not: null }, sortAt: { gte: new Date(start - window), lte: new Date(now) } },
       include: { ...includeReport, event: true }, orderBy: { sortAt: 'desc' },
     });
     const history = Array<number>(8).fill(0);

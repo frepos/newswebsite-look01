@@ -36,7 +36,20 @@ export const economyQuery = '(economy OR economic OR inflation OR "central bank"
 const arabicEconomyQuery = '(اقتصاد OR النفط OR التضخم OR "البنك المركزي" OR التجارة OR الأسواق)';
 const siteOf = (sourceId: string) => 'site:' + new URL(sources.find(source => source.id === sourceId)!.site).hostname.replace(/^www\./, '');
 const search = (id: string, sourceId: string, label: string, url: string): EndpointConfig =>
-  ({ id, sourceId, label, url, adapter: 'google', collection: 'feed', section: 'economy' });
+  ({ id, sourceId, label, url, adapter: 'google', collection: 'discovery', section: 'economy' });
+
+export const publisherSections: Record<string, string> = {
+  ft: 'https://www.ft.com/global-economy',
+  reuters: 'https://www.reuters.com/markets/',
+  ap: 'https://apnews.com/hub/business',
+  cnn: 'https://www.cnn.com/business',
+  forbes: 'https://www.forbes.com/business/',
+  nikkei: 'https://asia.nikkei.com/Economy',
+  asharq: 'https://asharqbusiness.com/',
+  foxbusiness: 'https://www.foxbusiness.com/economy',
+};
+
+export const broadPublisherFeeds = new Set(['ft-middle-east', 'cnbc-economy', 'forbes-business', 'foxbusiness-economy']);
 
 export const endpoints: EndpointConfig[] = [
   rss('irna-economy', 'irna', 'اقتصاد', 'https://www.irna.ir/rss/tp/20', 'economy'),
@@ -46,14 +59,18 @@ export const endpoints: EndpointConfig[] = [
   rss('bloomberg-markets', 'bloomberg', 'بازارها', 'https://www.bloomberg.com/feeds/markets/news.rss', 'economy'),
   rss('economist-finance-and-economics', 'economist', 'اقتصاد و مالی', 'https://www.economist.com/finance-and-economics/rss.xml', 'economy'),
   rss('ft-economy', 'ft', 'اقتصاد جهان', 'https://www.ft.com/global-economy?format=rss', 'economy'),
+  rss('ft-middle-east', 'ft', 'خاورمیانه', 'https://www.ft.com/middle-east-north-africa?format=rss', 'economy'),
   rss('wsj-economy', 'wsj', 'اقتصاد', 'https://feeds.content.dowjones.io/public/rss/socialeconomyfeed', 'economy'),
   rss('bbc-business', 'bbc', 'اقتصاد', 'https://feeds.bbci.co.uk/news/business/rss.xml', 'economy'),
-  // Every international source is searched for general world economy news, and again for Iran-related news.
+  rss('cnbc-economy', 'cnbc', 'اقتصاد جهان', 'https://www.cnbc.com/id/100727362/device/rss/rss.html', 'economy'),
+  rss('forbes-business', 'forbes', 'کسب‌وکار', 'https://www.forbes.com/business/feed/', 'economy'),
+  rss('foxbusiness-economy', 'foxbusiness', 'اقتصاد', 'https://moxie.foxbusiness.com/google-publisher/economy.xml', 'economy'),
+  // Publisher-specific searches can help fill gaps in direct collection.
   ...sources.filter(source => source.kind === 'INTERNATIONAL').flatMap(({ id }) => [
-    search(id + '-world', id, 'اقتصاد جهان', id === 'asharq'
+    search(id + '-world', id, 'جستجوی تکمیلی اقتصاد جهان', id === 'asharq'
       ? 'https://news.google.com/rss/search?q=' + encodeURIComponent(siteOf(id) + ' ' + arabicEconomyQuery + ' when:2d') + '&hl=ar&gl=AE&ceid=AE:ar'
       : google(siteOf(id) + ' ' + economyQuery + ' when:2d')),
-    search(id + '-google', id, 'مرتبط با ایران', google(siteOf(id) + ' (' + iranQuery + ') ' + economyQuery)),
+    search(id + '-google', id, 'جستجوی تکمیلی ایران', google(siteOf(id) + ' (' + iranQuery + ') ' + economyQuery)),
   ]),
   { id: 'google-iran', sourceId: 'google-iran', label: 'رسانه‌های دیگر درباره ایران', url: google(iranQuery), adapter: 'google', collection: 'discovery' },
   ...worldRegions.map(region => ({

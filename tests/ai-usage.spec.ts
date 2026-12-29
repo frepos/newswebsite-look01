@@ -40,7 +40,7 @@ test('reports fixture usage, image retries, finished work and isolates demo acti
     await expect.poll(async () => (await attempts()).filter(row => row.work === 'image').length).toBe(2);
     expect(await attempts()).toEqual(expect.arrayContaining([
       expect.objectContaining({ task: 'draft', totalTokens: 156, inputTokens: 120, outputTokens: 36,
-        estimatedUsd: 0.000264, pricing: 'estimated', work: 'draft' }),
+        requestedModel: 'gpt-6.2-sol', estimatedUsd: 0.000264, pricing: 'estimated', work: 'draft' }),
       expect.objectContaining({ task: 'image-render', protocol: 'images', outcome: 'http', httpStatus: 400,
         imageModel: 'gpt-image-1-mini', totalTokens: null, pricing: 'unknown' }),
       expect.objectContaining({ task: 'image-render', protocol: 'images', outcome: 'ok', imageModel: 'gpt-image-1-mini', totalTokens: 46 }),

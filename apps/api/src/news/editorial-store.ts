@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import type { Article, EditorialJob, Prisma } from '@prisma/client';
 import { Database, mode, reviewer } from './database';
 import { day, type Lane, minute } from './editorial-policy';
+import { automaticEnabled } from './presentation-settings';
 
 export type Transaction = Prisma.TransactionClient;
 type Job = Pick<EditorialJob, 'id' | 'category'>;
@@ -27,6 +28,7 @@ export async function usage(tx: Transaction, category: string) {
 }
 
 export async function capacity(tx: Transaction, lane: Lane, updating: boolean, calling: boolean) {
+  if (!await automaticEnabled(tx)) return false;
   const control = await tx.editorialControl.findUnique({ where: { id: controlId } });
   if (control?.paused || (control?.blockedUntil && control.blockedUntil > new Date())) return false;
   const used = await usage(tx, lane.category);

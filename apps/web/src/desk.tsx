@@ -11,7 +11,7 @@ const states: Record<string, string> = {
   held: 'در انتظار شواهد', rejected: 'ردشده', retry: 'تلاش مجدد', failed: 'ناموفق', withdrawn: 'لغو انتشار', deleted: 'حذف‌شده',
 };
 const actions: Record<string, string> = { ...states, unchanged: 'بدون تغییر', manual: 'انتشار دستی', edit: 'ویرایش', own: 'تحویل به دبیر',
-  updated: 'تکمیل خبر', promote: 'تغییر اولویت', delete: 'حذف', withdraw: 'لغو انتشار', publish: 'بازنشر', duplicate: 'تکراری' };
+  updated: 'تکمیل خبر', promote: 'تغییر اولویت', delete: 'حذف', withdraw: 'لغو انتشار', publish: 'بازنشر', duplicate: 'تکراری', quality: 'کنترل کیفیت' };
 const sections: Record<string, string> = { iran: 'اقتصاد ایران', world: 'اقتصاد جهان' };
 const formats: Record<string, string> = { flash: 'خبر کوتاه', article: 'خبر', developing: 'در حال تکمیل' };
 interface Item {
@@ -21,13 +21,15 @@ interface Item {
   reports: { id: string; source: { name: string }; title: string; tier: string; url: string }[];
 }
 interface Desk {
-  configured: boolean; control?: { paused: boolean; problem?: string; checkedAt?: string; blockedUntil?: string };
+  configured: boolean; automatic?: boolean; control?: { paused: boolean; problem?: string; checkedAt?: string; blockedUntil?: string };
   sections: { category: string; daily: number; hourly: number; calls: number;
     used: { daily: number; hourly: number; updates: number; calls: number; failures: number; retries: number } }[];
+  captures?: Record<string, number>; archive?: { photos: number; photoBytes: number };
   incoming: number; events: number; counts: Record<string, number>; items: Item[]; next?: string;
 }
 interface Revision {
-  id: string; action: string; detail: string; createdAt: string; snapshot?: { headline: string; lead: string; body: string };
+  id: string; action: string; detail: string; createdAt: string; snapshot?: { headline?: string; lead?: string; body?: string; issues?: string[];
+    bodyLength?: number; sourceLength?: number; sourceEvidence?: { reportId: string; quote: string }[] };
 }
 
 function History({ id }: { id: string }) {
@@ -36,7 +38,10 @@ function History({ id }: { id: string }) {
   if (history.error) return <Failure error={history.error} retry={history.refetch} />;
   return <div className="desk-history">{history.data.map(item => <details key={item.id}>
     <summary>{datetime(item.createdAt)} · {actions[item.action] ?? item.action} {item.detail}</summary>
-    {item.snapshot && <><strong>{item.snapshot.headline}</strong><p>{item.snapshot.lead}</p><p>{item.snapshot.body}</p></>}
+    {item.snapshot?.headline && <><strong>{item.snapshot.headline}</strong><p>{item.snapshot.lead}</p><p>{item.snapshot.body}</p></>}
+    {item.snapshot?.sourceEvidence && <><p>{number(item.snapshot.bodyLength ?? 0)} نویسه در خبر · {number(item.snapshot.sourceLength ?? 0)} نویسه در منابع</p>
+      {item.snapshot.issues?.map(issue => <p dir="auto" key={issue}>{issue}</p>)}
+      {item.snapshot.sourceEvidence.map((source, index) => <blockquote dir="auto" key={index}>{source.quote}</blockquote>)}</>}
   </details>)}</div>;
 }
 
@@ -71,16 +76,19 @@ export default function EditorialDesk() {
   return <div className="page-scroll"><div className="wide-page desk">
     <header className="page-heading">
       <div><h1>پنل سردبیری</h1>
-        <small>{paused ? 'انتشار متوقف است' : 'انتشار فعال است'} · {desk.configured ? 'هوش مصنوعی پیکربندی شده' : 'تنظیمات هوش مصنوعی ناقص است'}
+        <small>{desk.automatic === false ? 'تولید به درخواست دبیر' : paused ? 'انتشار متوقف است' : 'انتشار فعال است'} · {desk.configured ? 'هوش مصنوعی پیکربندی شده' : 'تنظیمات هوش مصنوعی ناقص است'}
           {desk.control?.checkedAt && ' · آخرین بررسی ' + datetime(desk.control.checkedAt)}</small>
       </div>
-      <Button disabled={busy} onClick={() => mutation.mutate({ action: 'pause' })}>
+      <Button disabled={busy || desk.automatic === false} onClick={() => mutation.mutate({ action: 'pause' })}>
         {paused ? <Play size={16} /> : <Pause size={16} />}{paused ? 'ادامه انتشار' : 'توقف انتشار خودکار'}
       </Button>
     </header>
     {desk.control?.problem && <p role="alert" className="error-text">{desk.control.problem} {desk.control.blockedUntil && 'بررسی مجدد ' + datetime(desk.control.blockedUntil)}</p>}
     <div className="desk-stats">
-      <section><b>۲۴ ساعت گذشته</b><span>{number(desk.incoming)} گزارش ورودی</span><span>{number(desk.events)} موضوع جدید</span></section>
+      <section><b>۲۴ ساعت گذشته</b><span>{number(desk.incoming)} گزارش ورودی</span><span>{number(desk.events)} موضوع جدید</span>
+        {desk.captures && <small>{number(desk.captures.complete ?? 0)} متن کامل · {number((desk.captures.excerpt ?? 0) + (desk.captures.partial ?? 0))} ناقص · {number(desk.captures.blocked ?? 0)} مسدود</small>}
+        {desk.archive && <small>{number(desk.archive.photos)} تصویر بایگانی · {number(Math.round(desk.archive.photoBytes / 1048576))} مگابایت</small>}
+      </section>
       {desk.sections.map(lane => <section key={lane.category}>
         <b>{sections[lane.category]}</b>
         <span>انتشار {number(lane.used.daily)} از {number(lane.daily)} · این ساعت {number(lane.used.hourly)} از {number(lane.hourly)}</span>
