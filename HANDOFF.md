@@ -4,17 +4,19 @@ Last reviewed 2026-12-29. See [AGENTS.md](AGENTS.md) for the repository workflow
 
 ## Website settings
 
-The [settings panel](http://localhost/adminpanel/settings) shows floating save and discard actions while website settings have pending edits. Saving opens the existing confirmation dialog. Chrome checks at 1440px and 390px verified visibility. Browser-intercepted writes verified retry, success and cancellation without changing live settings. Local version `v0-3.1.2-floating-save-bar` awaits publication authorization.
+The [settings panel](http://localhost/adminpanel/settings) shows floating save and discard actions while website settings have pending edits. Saving opens the existing confirmation dialog. Chrome checks at 1440px and 390px verified visibility. Browser-intercepted writes verified retry, success and cancellation without changing live settings.
 
 ## Default skin
 
-`skin01` keeps the first three cards and displays later stories in compact bars with 4px gaps. Chrome verified the live homepage and Iran category at 1440px and 390px, including pagination, article links, long headlines, and the missing-image fallback. Typecheck, all 35 tests, and the build passed. The build reported the existing bundle-size warning. The change is available on localhost and awaits publication authorization.
+`skin01` keeps the first three cards and displays later stories in compact bars with 4px gaps. Chrome verified the live homepage and Iran category at 1440px and 390px, including pagination, article links, long headlines, and the missing-image fallback. Typecheck, all 35 tests, and the build passed. The build reported the existing bundle-size warning.
 
 ## Local image-render recovery
 
 The localhost News editor retries HTTP 403 and 502 from the direct Images API through the configured provider's Responses image tool with Astra and Sunburst. A synthetic live render reproduced HTTP 403 on Images and returned a valid PNG through Responses. The local API health check passed. The draft from the screenshot still awaits an editor retry.
 
 ## Checkout and publication
+
+- On 2026-12-29, GitHub `main` and the peeled `v0-3.1.2-floating-save-bar` tag were verified at `6683751` after the authorized push of all four commits since the baseline.
 
 - The verified newsroom baseline is `v0-3.0.0-correct-newsroom-baseline`. The user authorized publication of `main` and the matching tag to its upstream, `origin`.
 - GitHub `main` and the peeled baseline tag were both verified at `5b94b9f` on 2026-12-29.
